@@ -106,13 +106,16 @@ function WishlistBoard({ event }: { event: EventView }) {
     <section className="santa-wishlist" aria-labelledby="santa-wishlist-title">
       <span className="santa-step">La bacheca dei partecipanti</span>
       <h2 id="santa-wishlist-title">Aiuta chi ti farà il regalo</h2>
-      <p>Scrivi cosa ti piace e cosa non puoi proprio ricevere, per esempio per allergie o intolleranze.</p>
+      <p>Tocca un nome per aprire la sua scheda. Per pubblicare le tue indicazioni, seleziona il tuo nome dall’elenco.</p>
       <form onSubmit={(e) => {
         e.preventDefault(); setMessage("");
         publish.mutate({ eventId: event.id, displayName: name, likes, cannotReceive, pin });
       }}>
         <label htmlFor="santa-wish-name">Il tuo nome</label>
-        <input id="santa-wish-name" value={name} onChange={(e) => setName(e.target.value)} required minLength={2} maxLength={160} autoComplete="name" placeholder="Usa lo stesso nome dei partecipanti" />
+        <select id="santa-wish-name" value={name} onChange={(e) => setName(e.target.value)} required autoComplete="name">
+          <option value="" disabled>Seleziona il tuo nome</option>
+          {(wishlist.data ?? []).map((participant) => <option key={participant.id} value={participant.displayName}>{participant.displayName}</option>)}
+        </select>
         <label htmlFor="santa-wish-likes">Cosa mi piace</label>
         <textarea id="santa-wish-likes" value={likes} onChange={(e) => setLikes(e.target.value)} required minLength={2} maxLength={1000} rows={3} placeholder="Es. libri gialli, cioccolato fondente, piante, musica…" />
         <label htmlFor="santa-wish-cannot">Cosa non posso ricevere</label>
@@ -127,13 +130,20 @@ function WishlistBoard({ event }: { event: EventView }) {
         {wishlist.isLoading && <p>Caricamento della bacheca…</p>}
         {wishlist.error && <p className="santa-error" role="alert">Bacheca non disponibile. <button className="santa-text-button" onClick={() => wishlist.refetch()}>Riprova</button></p>}
         {wishlist.data?.map((entry) => (
-          <article className="santa-wish-card" key={entry.id}>
-            <h3>{entry.displayName}</h3>
-            <div><b>Cosa mi piace</b><p>{entry.likes}</p></div>
-            <div className="santa-wish-avoid"><b>Cosa non posso ricevere</b><p>{entry.cannotReceive}</p></div>
-          </article>
+          <details className="santa-wish-person" key={entry.id}>
+            <summary>
+              <span>{entry.displayName}</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+            </summary>
+            <div className="santa-wish-card">
+              {entry.likes !== null && entry.cannotReceive !== null ? <>
+                <div><b>Cosa mi piace</b><p>{entry.likes}</p></div>
+                <div className="santa-wish-avoid"><b>Cosa non posso ricevere</b><p>{entry.cannotReceive}</p></div>
+              </> : <p className="santa-wish-empty">Questo partecipante non ha ancora pubblicato le sue indicazioni.</p>}
+            </div>
+          </details>
         ))}
-        {wishlist.data && !wishlist.data.length && <p className="santa-wish-empty">La bacheca è ancora vuota: puoi lasciare il primo messaggio.</p>}
+        {wishlist.data && !wishlist.data.length && <p className="santa-wish-empty">Non ci sono ancora partecipanti approvati.</p>}
       </div>
     </section>
   );
@@ -320,11 +330,27 @@ function PersonalExperience({ token }: { token: string }) {
   if (!data) return <div className="santa-empty"><h2>Link non valido</h2><p>Questo link personale non esiste, è stato revocato oppure l’evento è stato archiviato.</p></div>;
   return (
     <div className="santa-personal">
-      <div className="santa-personal-hello"><span>Link personale</span><h2>Ciao {data.participantName}!</h2><p>Il tuo regalo ti aspetta…</p></div>
+      <div className="santa-personal-hello">
+        <span>Link personale</span>
+        <h2>Ciao {data.participantName}!</h2>
+        <p>Il destinatario del tuo regalo è in fondo alla pagina!</p>
+        <button
+          type="button"
+          className="santa-scroll-bottom"
+          aria-label="Vai al destinatario del regalo, in fondo alla pagina"
+          title="Vai in fondo alla pagina"
+          onClick={() => document.getElementById("santa-destinatario")?.scrollIntoView({
+            behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+            block: "start",
+          })}
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4v15M5 12l7 7 7-7" /></svg>
+        </button>
+      </div>
       <EventDetails event={data.event} />
       <WishlistBoard event={data.event} />
       {stage === "gift" && (
-        <div className="santa-open">
+        <div className="santa-open" id="santa-destinatario">
           <p>{data.hasDrawn ? "Per rivedere lo stesso abbinamento, conferma la tua identità e tocca di nuovo il pacco." : "Tocca il regalo per scoprire il tuo abbinamento!"}</p>
           {data.requiresPin && <>
             <label htmlFor="santa-personal-pin">Il tuo PIN personale</label>
@@ -336,7 +362,7 @@ function PersonalExperience({ token }: { token: string }) {
         </div>
       )}
       {stage === "result" && result && (
-        <div className="santa-result">
+        <div className="santa-result" id="santa-destinatario">
           <Confetti />
           <p>Quest'anno sarai il Babbo Natale Segreto di…</p>
           <h2>{result.recipientName}</h2>
@@ -346,7 +372,7 @@ function PersonalExperience({ token }: { token: string }) {
         </div>
       )}
       {stage === "done" && (
-        <div className="santa-done">
+        <div className="santa-done" id="santa-destinatario">
           <GiftBox opened />
           <SantaCountdown exchangeAt={data.event.exchangeAt} />
           <blockquote>Il regalo più bello è il pensiero che c'è dietro.</blockquote>
