@@ -88,6 +88,57 @@ function SelfSignup({ event }: { event: EventView }) {
   );
 }
 
+function WishlistBoard({ event }: { event: EventView }) {
+  const utils = trpc.useUtils();
+  const wishlist = trpc.secretSanta.getWishlist.useQuery({ eventId: event.id }, { refetchOnWindowFocus: false });
+  const [name, setName] = useState("");
+  const [likes, setLikes] = useState("");
+  const [cannotReceive, setCannotReceive] = useState("");
+  const [pin, setPin] = useState("");
+  const [message, setMessage] = useState("");
+  const publish = trpc.secretSanta.addWishlist.useMutation({
+    onSuccess: async (data) => {
+      setMessage(data.message); setName(""); setLikes(""); setCannotReceive(""); setPin("");
+      await utils.secretSanta.getWishlist.invalidate({ eventId: event.id });
+    },
+  });
+  return (
+    <section className="santa-wishlist" aria-labelledby="santa-wishlist-title">
+      <span className="santa-step">La bacheca dei partecipanti</span>
+      <h2 id="santa-wishlist-title">Aiuta chi ti farà il regalo</h2>
+      <p>Scrivi cosa ti piace e cosa non puoi proprio ricevere, per esempio per allergie o intolleranze.</p>
+      <form onSubmit={(e) => {
+        e.preventDefault(); setMessage("");
+        publish.mutate({ eventId: event.id, displayName: name, likes, cannotReceive, pin });
+      }}>
+        <label htmlFor="santa-wish-name">Il tuo nome</label>
+        <input id="santa-wish-name" value={name} onChange={(e) => setName(e.target.value)} required minLength={2} maxLength={160} autoComplete="name" placeholder="Usa lo stesso nome dei partecipanti" />
+        <label htmlFor="santa-wish-likes">Cosa mi piace</label>
+        <textarea id="santa-wish-likes" value={likes} onChange={(e) => setLikes(e.target.value)} required minLength={2} maxLength={1000} rows={3} placeholder="Es. libri gialli, cioccolato fondente, piante, musica…" />
+        <label htmlFor="santa-wish-cannot">Cosa non posso ricevere</label>
+        <textarea id="santa-wish-cannot" value={cannotReceive} onChange={(e) => setCannotReceive(e.target.value)} required minLength={2} maxLength={1000} rows={3} placeholder="Es. noci, lattosio, profumi… Se non hai limitazioni, scrivi «Nessuna»." />
+        <label htmlFor="santa-wish-pin">PIN personale <small>solo se configurato</small></label>
+        <input id="santa-wish-pin" type="password" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} inputMode="numeric" maxLength={8} autoComplete="off" />
+        <small className="santa-wish-privacy">Il messaggio sarà visibile a tutti nella bacheca: scrivi soltanto le informazioni utili per il regalo.</small>
+        <button className="santa-primary" type="submit" disabled={publish.isPending}>{publish.isPending ? "Pubblicazione…" : "Pubblica nella bacheca"}</button>
+        {(message || publish.error) && <p role="status" className={publish.error ? "santa-error" : "santa-success"}>{message || errorText(publish.error)}</p>}
+      </form>
+      <div className="santa-wish-list" aria-live="polite">
+        {wishlist.isLoading && <p>Caricamento della bacheca…</p>}
+        {wishlist.error && <p className="santa-error" role="alert">Bacheca non disponibile. <button className="santa-text-button" onClick={() => wishlist.refetch()}>Riprova</button></p>}
+        {wishlist.data?.map((entry) => (
+          <article className="santa-wish-card" key={entry.id}>
+            <h3>{entry.displayName}</h3>
+            <div><b>Cosa mi piace</b><p>{entry.likes}</p></div>
+            <div className="santa-wish-avoid"><b>Cosa non posso ricevere</b><p>{entry.cannotReceive}</p></div>
+          </article>
+        ))}
+        {wishlist.data && !wishlist.data.length && <p className="santa-wish-empty">La bacheca è ancora vuota: puoi lasciare il primo messaggio.</p>}
+      </div>
+    </section>
+  );
+}
+
 function SharedExperience() {
   const utils = trpc.useUtils();
   const publicQuery = trpc.secretSanta.getPublic.useQuery(undefined, { refetchOnWindowFocus: false });
@@ -151,6 +202,7 @@ function SharedExperience() {
   return (
     <>
       <EventDetails event={event} />
+      <WishlistBoard event={event} />
       <SelfSignup event={event} />
       <Progress progress={publicQuery.data!.progress} />
       {event.drawStatus === "not_started" && <div className="santa-empty"><GiftBox /><h2>I regali sono ancora incartati</h2><p>L’estrazione non è ancora iniziata. Torna qui quando il Direttore GA l’avrà avviata.</p></div>}
@@ -270,6 +322,7 @@ function PersonalExperience({ token }: { token: string }) {
     <div className="santa-personal">
       <div className="santa-personal-hello"><span>Link personale</span><h2>Ciao {data.participantName}!</h2><p>Il tuo regalo ti aspetta…</p></div>
       <EventDetails event={data.event} />
+      <WishlistBoard event={data.event} />
       {stage === "gift" && (
         <div className="santa-open">
           <p>{data.hasDrawn ? "Per rivedere lo stesso abbinamento, conferma la tua identità e tocca di nuovo il pacco." : "Tocca il regalo per scoprire il tuo abbinamento!"}</p>
