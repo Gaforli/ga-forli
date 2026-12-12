@@ -136,6 +136,7 @@ export default function SecretSantaAdmin() {
     utils.secretSanta.getEvent.invalidate();
     utils.secretSanta.getPublic.invalidate();
     utils.secretSanta.getHome.invalidate();
+    utils.secretSanta.getWishlist.invalidate();
   };
   const failed = (err: unknown) => { setMessage(""); setError(messageOf(err)); };
   const create = trpc.secretSanta.createEvent.useMutation({
@@ -156,6 +157,7 @@ export default function SecretSantaAdmin() {
   const deleteParticipant = trpc.secretSanta.deleteParticipant.useMutation({ onSuccess: refresh, onError: failed });
   const addExclusion = trpc.secretSanta.addExclusion.useMutation({ onSuccess: refresh, onError: failed });
   const deleteExclusion = trpc.secretSanta.deleteExclusion.useMutation({ onSuccess: refresh, onError: failed });
+  const deleteWishlist = trpc.secretSanta.deleteWishlist.useMutation({ onSuccess: refresh, onError: failed });
   const start = trpc.secretSanta.startDraw.useMutation({ onSuccess: refresh, onError: failed });
   const pause = trpc.secretSanta.setDrawPaused.useMutation({ onSuccess: refresh, onError: failed });
   const archive = trpc.secretSanta.archiveEvent.useMutation({ onSuccess: refresh, onError: failed });
@@ -346,9 +348,25 @@ export default function SecretSantaAdmin() {
             </div>
           </section>
 
+          <section className="formcard">
+            <h4>Bacheca dei desideri</h4>
+            <p className="sub">Qui puoi leggere i messaggi pubblici ed eliminarli se qualcuno deve correggere il proprio. Non contengono informazioni sugli abbinamenti.</p>
+            <div className="santa-admin-wishlist">
+              {detail!.wishlist.map((entry) => (
+                <article key={entry.id}>
+                  <div><b>{entry.displayName}</b><p><strong>Cosa mi piace:</strong> {entry.likes}</p><p><strong>Cosa non posso ricevere:</strong> {entry.cannotReceive}</p></div>
+                  <button type="button" className="del" disabled={event.archived} onClick={() => {
+                    if (window.confirm(`Eliminare il messaggio di ${entry.displayName}? Potrà poi pubblicarlo di nuovo.`)) deleteWishlist.mutate({ eventId: event.id, id: entry.id });
+                  }}>Elimina</button>
+                </article>
+              ))}
+              {!detail!.wishlist.length && <p className="sub">Nessun messaggio pubblicato.</p>}
+            </div>
+          </section>
+
           <section className="formcard santa-admin-danger">
             <h4>Archiviazione e reset</h4>
-            <p className="sub">Archiviare nasconde l’evento pubblico e conserva lo storico per le regole dell’edizione successiva. Il reset completo elimina partecipanti, esclusioni, abbinamenti e avanzamento.</p>
+            <p className="sub">Archiviare nasconde l’evento pubblico e conserva lo storico per le regole dell’edizione successiva. Il reset completo elimina partecipanti, esclusioni, abbinamenti, bacheca e avanzamento.</p>
             <div className="santa-admin-actions">
               <button type="button" className="logoutbtn" disabled={event.archived} onClick={() => { if (window.confirm("Archiviare questo evento? Non sarà più visibile pubblicamente.")) archive.mutate({ eventId: event.id }); }}>Archivia evento</button>
               <button type="button" className="del" disabled={event.archived} onClick={() => {
