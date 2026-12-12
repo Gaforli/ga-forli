@@ -874,7 +874,12 @@ button.gjar-note.sel { outline: 3px solid var(--color-primary); outline-offset: 
 .santa-personal-hello { padding: var(--space-5); text-align: left; }
 .santa-personal-hello > span { color: var(--santa-bordeaux); font-size: .72rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
 .santa-personal-hello p { margin-top: 4px; }
-.santa-personal .santa-open, .santa-personal .santa-result, .santa-personal .santa-done { background: var(--santa-paper); border: 1px solid rgba(176,138,60,.2); border-radius: var(--radius-lg); padding: var(--space-5); margin-top: var(--space-5); }
+.santa-scroll-bottom { display: flex; align-items: center; justify-content: center; width: 52px; height: 52px; margin: 14px 0 0 auto; border: 1px solid rgba(35,79,61,.22); border-radius: 50%; background: #f0f3e9; color: var(--santa-green); cursor: pointer; box-shadow: 0 4px 12px rgba(35,79,61,.1); transition: background var(--dur-ui) var(--ease-out); }
+.santa-scroll-bottom svg { width: 26px; height: 26px; animation: santa-scroll-arrow 1.6s ease-in-out infinite; }
+.santa-scroll-bottom:hover { background: #e5ecdd; }
+.santa-scroll-bottom:focus-visible { outline: 3px solid var(--santa-gold); outline-offset: 4px; }
+@keyframes santa-scroll-arrow { 0%, 100% { transform: translateY(-2px) scale(.96); opacity: .72; } 50% { transform: translateY(3px) scale(1.06); opacity: 1; } }
+.santa-personal .santa-open, .santa-personal .santa-result, .santa-personal .santa-done { background: var(--santa-paper); border: 1px solid rgba(176,138,60,.2); border-radius: var(--radius-lg); padding: var(--space-5); margin-top: var(--space-5); scroll-margin-top: 20px; }
 .santa-done blockquote { color: var(--santa-bordeaux); font-family: var(--font-hand); font-size: 1.65rem; line-height: 1.3; margin: 16px auto; max-width: 420px; }
 .santa-done > p { color: #59675e; font-size: .85rem; margin-top: 12px; }
 .santa-empty, .santa-loading { margin-top: var(--space-5); padding: var(--space-6); border-radius: var(--radius-lg); text-align: center; background: var(--santa-paper); color: #3e493f; }
@@ -948,10 +953,18 @@ button.gjar-note.sel { outline: 3px solid var(--color-primary); outline-offset: 
 .santa-wish-privacy { display: block; color: #59675e; line-height: 1.5; margin-top: 10px; }
 .santa-wish-list { display: grid; gap: 0; }
 .santa-wish-list > p { margin: 18px 0 0; }
-.santa-wish-card { padding: 20px 0; border-bottom: 1px solid #e4ded1; }
-.santa-wish-card:last-child { border-bottom: 0; padding-bottom: 0; }
-.santa-wish-card h3 { color: var(--santa-bordeaux); font-size: 1.15rem; overflow-wrap: anywhere; }
-.santa-wish-card > div { margin-top: 14px; }
+.santa-wish-person { border-bottom: 1px solid #e4ded1; }
+.santa-wish-person:last-child { border-bottom: 0; }
+.santa-wish-person summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; padding: 14px 4px; color: var(--santa-bordeaux); font-size: 1.05rem; font-weight: 800; cursor: pointer; list-style: none; border-radius: 8px; }
+.santa-wish-person summary::-webkit-details-marker { display: none; }
+.santa-wish-person summary span { min-width: 0; overflow-wrap: anywhere; }
+.santa-wish-person summary svg { width: 22px; height: 22px; flex: 0 0 auto; color: var(--santa-gold); transition: transform var(--dur-fast) var(--ease-out); }
+.santa-wish-person summary:hover { color: var(--santa-green); }
+.santa-wish-person summary:focus-visible { outline: 3px solid var(--santa-gold); outline-offset: 2px; }
+.santa-wish-person[open] summary { color: var(--santa-green-dark); }
+.santa-wish-person[open] summary svg { transform: rotate(180deg); }
+.santa-wish-card { margin: 0 0 16px; padding: 16px; border: 1px solid #e4ded1; border-radius: 14px; background: #fbf8ef; }
+.santa-wish-card > div + div { margin-top: 14px; }
 .santa-wish-card b { color: var(--santa-green); font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; }
 .santa-wish-card .santa-wish-avoid b { color: var(--santa-bordeaux); }
 .santa-wish-card p { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; margin-top: 4px; }
@@ -984,6 +997,8 @@ button.gjar-note.sel { outline: 3px solid var(--color-primary); outline-offset: 
   .santa-snow { display: none; }
   .santa-gift, .gift-lid { transition: none; }
   .santa-gift.opening .gift-body, .santa-gift.opening .gift-sparkles { animation: none; }
+  .santa-scroll-bottom, .santa-scroll-bottom svg { animation: none; }
+  .santa-wish-person summary svg { transition: none; }
   .santa-confetti { display: none; }
 }
 
