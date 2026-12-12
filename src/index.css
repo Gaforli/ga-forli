@@ -769,3 +769,198 @@ button.gjar-note.sel { outline: 3px solid var(--color-primary); outline-offset: 
 .hgrat-cta { display: inline-flex; align-items: center; gap: 10px; background: var(--color-primary); color: #fff; border: none; border-radius: var(--radius-full); padding: 13px 22px; font-weight: 800; font-size: .95rem; cursor: pointer; min-height: 50px; transition: transform var(--dur-fast) var(--ease-out), background var(--dur-ui) var(--ease-out); }
 .hgrat-cta:active { transform: scale(.96); }
 .hgrat-cta:hover { background: var(--color-primary-dark); }
+
+
+/* ==================== BABBO NATALE SEGRETO ==================== */
+.page-santa { min-height: 100dvh; }
+.santa-page {
+  --santa-bordeaux: #7a263a;
+  --santa-bordeaux-dark: #591a2a;
+  --santa-green: #234f3d;
+  --santa-green-dark: #003007;
+  --santa-cream: #f5f5f0;
+  --santa-paper: #fffdf8;
+  --santa-gold: #b08a3c;
+  position: relative;
+  isolation: isolate;
+  min-height: 100dvh;
+  margin: calc(-1 * var(--space-4));
+  padding: var(--space-5) var(--space-4) var(--space-7);
+  overflow: hidden;
+  border-radius: var(--radius-xl);
+  background: linear-gradient(155deg, var(--santa-cream), #fff9ef 62%, #f0f4ec);
+  color: #3e493f;
+}
+.santa-content { position: relative; z-index: 1; width: 100%; max-width: 720px; margin: 0 auto; }
+.santa-snow { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.santa-snow span { position: absolute; top: -30px; left: var(--snow-left); color: var(--santa-paper); opacity: .76; font-size: var(--snow-size); animation: santa-snowfall var(--snow-duration) linear var(--snow-delay) infinite; }
+@keyframes santa-snowfall { 0% { transform: translate3d(0, -20px, 0) rotate(0deg); opacity: 0; } 12% { opacity: .76; } 100% { transform: translate3d(24px, 920px, 0) rotate(190deg); opacity: 0; } }
+.santa-hero { position: relative; text-align: left; padding: clamp(24px, 6vw, 52px) clamp(18px, 5vw, 44px); border-radius: 28px; background: var(--santa-bordeaux); box-shadow: 0 14px 40px rgba(89,26,42,.18); overflow: hidden; }
+.santa-hero::after { content: ""; position: absolute; width: 160px; height: 160px; right: -55px; top: -70px; border: 1px solid rgba(245,245,240,.25); border-radius: 50%; box-shadow: 0 0 0 26px rgba(245,245,240,.04), 0 0 0 52px rgba(245,245,240,.035); }
+.santa-mark { display: block; color: #ead9aa; font-size: .72rem; font-weight: 800; letter-spacing: .18em; margin-bottom: 10px; }
+.santa-hero h1 { color: var(--santa-cream); font-size: clamp(2rem, 8vw, 3.6rem); line-height: 1.04; letter-spacing: -.045em; max-width: 560px; }
+.santa-hero p { color: var(--santa-cream); font-size: clamp(.98rem, 2.5vw, 1.08rem); line-height: 1.65; max-width: 580px; margin-top: var(--space-4); }
+.santa-details, .santa-signup, .santa-progress, .santa-flow, .santa-personal-hello { background: var(--santa-paper); border: 1px solid rgba(176,138,60,.2); border-radius: var(--radius-lg); box-shadow: 0 6px 20px rgba(35,79,61,.06); margin-top: var(--space-5); }
+.santa-details { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 18px; padding: var(--space-5); }
+.santa-details div { min-width: 0; }
+.santa-details span { display: block; color: var(--santa-green); font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 4px; }
+.santa-details b { color: #293e33; overflow-wrap: anywhere; }
+.santa-details .santa-rules { grid-column: 1 / -1; border-top: 1px solid #e9e3d6; padding-top: 16px; }
+.santa-rules p { white-space: pre-wrap; line-height: 1.65; }
+.santa-signup { padding: var(--space-5); }
+.santa-signup h2, .santa-picker h2, .santa-confirm h2, .santa-open h2, .santa-handoff h2, .santa-personal-hello h2 { color: var(--santa-green-dark); font-size: clamp(1.35rem, 5vw, 2rem); }
+.santa-signup > p { margin: 6px 0 16px; }
+.santa-page label { display: block; color: #293e33; font-weight: 800; font-size: .88rem; margin: 14px 0 6px; }
+.santa-page label small { font-weight: 500; }
+.santa-page input, .santa-page textarea, .santa-page select { width: 100%; min-height: 48px; border: 1px solid #d9d5c9; border-radius: 12px; background: var(--santa-paper); color: #293e33; padding: 12px 14px; font: inherit; font-size: 16px; }
+.santa-primary, .santa-secondary, .santa-text-button { min-height: 48px; border-radius: 14px; padding: 12px 20px; font-weight: 800; font-size: .95rem; cursor: pointer; transition: transform var(--dur-fast) var(--ease-out), background var(--dur-ui) var(--ease-out), opacity var(--dur-ui) var(--ease-out); }
+.santa-primary { display: block; width: 100%; border: 1px solid var(--santa-green); background: var(--santa-green); color: var(--santa-cream); margin-top: var(--space-4); }
+.santa-primary:hover { background: var(--santa-green-dark); }
+.santa-secondary { display: block; width: 100%; border: 1px solid #cfc9b9; color: var(--santa-green); background: transparent; margin-top: 10px; }
+.santa-text-button { display: block; margin: 14px auto 0; border: none; background: transparent; color: var(--santa-bordeaux); text-decoration: underline; text-underline-offset: 4px; }
+.santa-primary:active, .santa-secondary:active, .santa-text-button:active { transform: scale(.98); }
+.santa-primary:disabled, .santa-secondary:disabled, .santa-gift:disabled { cursor: not-allowed; opacity: .62; }
+.santa-progress { padding: 18px var(--space-5); }
+.santa-progress > div:first-child { display: flex; justify-content: space-between; gap: 12px; font-size: .85rem; font-weight: 800; color: var(--santa-green); }
+.santa-progress-track { height: 10px; border-radius: 999px; background: #e6e4d8; overflow: hidden; margin: 12px 0 8px; }
+.santa-progress-track i { display: block; width: 100%; height: 100%; transform-origin: left; background: var(--santa-bordeaux); transition: transform 260ms var(--ease-out); }
+.santa-progress small { color: #59675e; }
+.santa-flow { min-height: 360px; padding: clamp(20px, 5vw, 40px); }
+.santa-step { display: block; color: var(--santa-bordeaux); text-transform: uppercase; letter-spacing: .12em; font-weight: 800; font-size: .7rem; margin-bottom: 8px; }
+.santa-picker > p, .santa-confirm > p, .santa-open > p, .santa-handoff > p { margin-top: 8px; line-height: 1.65; }
+.santa-names { display: flex; flex-direction: column; margin-top: 20px; border-top: 1px solid #e4ded1; }
+.santa-names button { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 56px; padding: 14px 4px; border: none; border-bottom: 1px solid #e4ded1; background: transparent; color: var(--santa-green-dark); font-weight: 800; font-size: 1rem; text-align: left; cursor: pointer; transition: color var(--dur-fast), transform var(--dur-fast); }
+.santa-names button:hover { color: var(--santa-bordeaux); transform: translateX(3px); }
+.santa-names button span { color: var(--santa-gold); font-size: 1.3rem; }
+.santa-confirm { max-width: 480px; margin: 0 auto; }
+.santa-open, .santa-result, .santa-handoff, .santa-done, .santa-celebration { position: relative; text-align: center; }
+.santa-open > p { max-width: 460px; margin-left: auto; margin-right: auto; }
+.santa-open > label { max-width: 360px; margin-left: auto; margin-right: auto; text-align: left; }
+.santa-open > input { max-width: 360px; }
+.santa-gift { display: block; width: min(280px, 78vw); margin: 12px auto 0; padding: 0; border: none; background: transparent; cursor: pointer; overflow: visible; transition: transform 180ms var(--ease-out); }
+.santa-gift:not(:disabled):hover { transform: translateY(-4px) rotate(-1deg); }
+.santa-gift:not(:disabled):active { transform: scale(.96); }
+.santa-gift svg { width: 100%; height: auto; overflow: visible; }
+.gift-shadow { fill: rgba(35,79,61,.12); }
+.gift-box { fill: var(--santa-bordeaux); stroke: var(--santa-bordeaux-dark); stroke-width: 2; }
+.gift-highlight { stroke: rgba(245,245,240,.2); stroke-width: 2; }
+.gift-ribbon { fill: #c7a457; }
+.gift-shine { fill: none; stroke: rgba(245,245,240,.2); stroke-width: 3; stroke-linecap: round; }
+.gift-lid-box { fill: #91354a; stroke: var(--santa-bordeaux-dark); stroke-width: 2; }
+.gift-bow, .gift-bow-center { fill: #c7a457; stroke: #8d6d2b; stroke-width: 2; }
+.gift-knot { fill: #dfc27e; stroke: #8d6d2b; stroke-width: 2; }
+.gift-lid { transform-origin: 140px 105px; transition: transform 260ms var(--ease-out), opacity 220ms ease-out; }
+.gift-body { transform-origin: 140px 215px; }
+.gift-sparkles { fill: #c7a457; opacity: .8; }
+.santa-gift.opening .gift-body { animation: santa-gift-shake 180ms ease-in-out infinite alternate; }
+.santa-gift.opening .gift-sparkles { animation: santa-sparkle 550ms ease-in-out infinite alternate; }
+.santa-gift.opened .gift-lid, .santa-result .gift-lid { transform: translate(46px,-64px) rotate(16deg); }
+@keyframes santa-gift-shake { from { transform: rotate(-1.4deg) translateX(-2px); } to { transform: rotate(1.4deg) translateX(2px); } }
+@keyframes santa-sparkle { from { opacity: .25; transform: scale(.88); } to { opacity: 1; transform: scale(1.08); } }
+.santa-result { padding: 10px 0; }
+.santa-result > p { color: var(--santa-green); font-weight: 700; }
+.santa-result h2 { position: relative; display: inline-block; color: var(--santa-bordeaux); font-size: clamp(2.2rem, 9vw, 4.2rem); letter-spacing: -.045em; overflow-wrap: anywhere; margin: 12px 0; }
+.santa-result > strong { display: block; color: var(--santa-green); font-size: 1.05rem; }
+.santa-confetti { position: absolute; left: 50%; top: 42%; z-index: 3; pointer-events: none; }
+.santa-confetti i { position: absolute; width: 8px; height: 13px; border-radius: 2px; animation: santa-confetti-pop 900ms var(--ease-out) var(--confetti-delay) both; }
+@keyframes santa-confetti-pop { 0% { transform: translate(0,0) rotate(0); opacity: 0; } 12% { opacity: 1; } 100% { transform: translate(var(--confetti-x), var(--confetti-y)) rotate(var(--confetti-r)); opacity: 0; } }
+.santa-countdown { margin: var(--space-5) 0; padding: 16px; background: #f0f3e9; border-radius: 14px; color: var(--santa-green-dark); }
+.santa-countdown > span { font-size: .85rem; font-weight: 800; }
+.santa-countdown > div { display: flex; justify-content: center; gap: 12px; margin-top: 10px; }
+.santa-countdown b { min-width: 70px; font-size: 1.7rem; }
+.santa-countdown small { display: block; font-size: .66rem; text-transform: uppercase; letter-spacing: .04em; }
+.santa-handoff .santa-gift, .santa-done .santa-gift, .santa-celebration .santa-gift { width: min(190px, 56vw); pointer-events: none; }
+.santa-handoff h2, .santa-celebration h2 { color: var(--santa-green-dark); font-size: 2rem; }
+.santa-personal-hello { padding: var(--space-5); text-align: left; }
+.santa-personal-hello > span { color: var(--santa-bordeaux); font-size: .72rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+.santa-personal-hello p { margin-top: 4px; }
+.santa-personal .santa-open, .santa-personal .santa-result, .santa-personal .santa-done { background: var(--santa-paper); border: 1px solid rgba(176,138,60,.2); border-radius: var(--radius-lg); padding: var(--space-5); margin-top: var(--space-5); }
+.santa-done blockquote { color: var(--santa-bordeaux); font-family: var(--font-hand); font-size: 1.65rem; line-height: 1.3; margin: 16px auto; max-width: 420px; }
+.santa-done > p { color: #59675e; font-size: .85rem; margin-top: 12px; }
+.santa-empty, .santa-loading { margin-top: var(--space-5); padding: var(--space-6); border-radius: var(--radius-lg); text-align: center; background: var(--santa-paper); color: #3e493f; }
+.santa-empty .santa-gift { pointer-events: none; }
+.santa-empty h2 { color: var(--santa-green-dark); }
+.santa-empty p { margin-top: 8px; }
+.santa-error { color: #8c1f31 !important; font-weight: 700; margin-top: 12px; overflow-wrap: anywhere; }
+.santa-success { color: #1c5a38 !important; font-weight: 700; margin-top: 12px; }
+.santa-footer { text-align: center; font-family: var(--font-hand); color: var(--santa-green); font-size: 1.25rem; margin-top: var(--space-6); }
+
+/* Card Home */
+.hsanta { position: relative; display: grid; grid-template-columns: 100px 1fr; align-items: center; gap: 16px; margin-top: var(--space-5); padding: 18px; border-radius: var(--radius-lg); background: var(--santa-bordeaux, #7a263a); box-shadow: 0 8px 24px rgba(89,26,42,.16); overflow: hidden; }
+.hsanta-gift { width: 100px; }
+.hsanta-gift .santa-gift { width: 100px; margin: 0; pointer-events: none; }
+.hsanta-info { min-width: 0; }
+.hsanta-info > span { color: #ead9aa; font-size: .65rem; font-weight: 800; letter-spacing: .1em; }
+.hsanta-info h3 { color: #f5f5f0; font-size: 1.3rem; margin: 2px 0; }
+.hsanta-info p { color: #f5f5f0; font-size: .84rem; overflow-wrap: anywhere; }
+.hsanta-cta { grid-column: 1 / -1; min-height: 48px; border: 1px solid rgba(245,245,240,.3); border-radius: 14px; background: #f5f5f0; color: #591a2a; font-weight: 800; cursor: pointer; }
+.hsanta-cta:hover { background: #fff9ef; }
+
+/* Area Direttore GA */
+.santa-admin-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.santa-admin-heading .savebtn { width: auto; flex: 0 0 auto; }
+.santa-admin-create { border-top: 1px solid var(--color-border); border-bottom: 1px solid var(--color-border); padding: 16px 0; margin-bottom: 18px; }
+.santa-admin-options { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; margin: 16px 0; }
+.santa-admin-options label, .santa-check, .santa-admin-rules > label { display: flex; align-items: center; gap: 9px; min-height: 44px; font-size: .9rem; font-weight: 700; color: var(--color-text-strong); }
+.santa-admin-options input, .santa-check input, .santa-admin-rules input { width: 20px; height: 20px; accent-color: #234f3d; flex: 0 0 auto; }
+.santa-admin-rules { border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: 14px; margin: 16px 0; }
+.santa-admin-rules legend { color: var(--color-text-strong); font-weight: 800; padding: 0 6px; }
+.santa-admin-rules small, .santa-admin-addgrid small { display: block; color: var(--color-text-muted); margin-top: 8px; }
+.santa-admin-warning { padding: 12px 14px; background: #fbf3dc; border-radius: 12px; color: #6b5315; font-size: .9rem; margin: 12px 0; }
+.santa-admin-progress-head { display: flex; justify-content: space-between; gap: 16px; align-items: center; }
+.santa-admin-progress-head b { color: #234f3d; }
+.santa-admin-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; }
+.santa-admin-actions .savebtn, .santa-admin-actions .logoutbtn, .santa-admin-actions .del { width: auto; min-height: 44px; padding: 9px 14px; margin: 0; border: 0; cursor: pointer; }
+.santa-admin-actions .del { border: 1px solid #e8c7c5; background: #fff8f6; color: #8c1f31; border-radius: 10px; }
+.santa-admin-addgrid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 24px; margin: 20px 0; }
+.santa-admin-addgrid form { min-width: 0; }
+.santa-admin-addgrid h5 { font-size: 1rem; margin-bottom: 8px; }
+.santa-admin-participants { display: flex; flex-direction: column; border-top: 1px solid var(--color-border); }
+.santa-admin-person { padding: 18px 0; border-bottom: 1px solid var(--color-border); }
+.santa-admin-person-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.santa-admin-person-head > div { min-width: 0; }
+.santa-admin-person-head b { color: var(--color-text-strong); overflow-wrap: anywhere; }
+.santa-admin-person-head small { display: block; color: var(--color-text-muted); margin-top: 3px; }
+.santa-admin-person-head > span { flex: 0 0 auto; font-size: .78rem; font-weight: 800; }
+.santa-admin-person-head .done { color: #1c5a38; }
+.santa-admin-person-head .waiting { color: #8a5a16; }
+.santa-admin-edit { background: var(--color-background); border-radius: var(--radius-md); padding: 16px; margin-top: 14px; }
+.santa-personal-link { background: #f0f3e9; border-radius: var(--radius-md); padding: 16px; margin-top: 14px; overflow: hidden; }
+.santa-personal-link > b { color: #234f3d; }
+.santa-personal-link > p { font-size: .85rem; margin: 6px 0 12px; }
+.santa-personal-link img { display: block; width: 180px; max-width: 100%; height: auto; margin: 8px auto 16px; border-radius: 10px; }
+.santa-personal-link .finput { font-size: .75rem; }
+.santa-whatsapp { display: inline-flex; align-items: center; text-decoration: none; }
+.santa-admin-exclusion { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; margin: 16px 0; }
+.santa-admin-exclusion > span { font-size: .8rem; text-align: center; }
+.santa-admin-exclusion .santa-check, .santa-admin-exclusion .savebtn { grid-column: auto; }
+.santa-admin-exclusion .savebtn { width: auto; }
+.santa-admin-exclusions > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--color-border); }
+.santa-admin-exclusions .del { min-height: 44px; border: 1px solid #e8c7c5; background: transparent; color: #8c1f31; border-radius: 10px; padding: 8px 12px; cursor: pointer; }
+.santa-admin-danger { border-color: #e8c7c5; }
+@media (min-width: 700px) {
+  .hsanta { grid-template-columns: 120px 1fr auto; padding: 20px 24px; }
+  .hsanta-gift, .hsanta-gift .santa-gift { width: 120px; }
+  .hsanta-cta { grid-column: auto; padding: 12px 18px; }
+}
+@media (max-width: 640px) {
+  .santa-page { margin-left: -12px; margin-right: -12px; padding-left: 12px; padding-right: 12px; border-radius: 0; }
+  .santa-details { grid-template-columns: 1fr; }
+  .santa-details .santa-rules { grid-column: auto; }
+  .santa-admin-options, .santa-admin-addgrid { grid-template-columns: 1fr; gap: 10px; }
+  .santa-admin-heading, .santa-admin-progress-head { flex-direction: column; }
+  .santa-admin-person-head { flex-direction: column; gap: 6px; }
+  .santa-admin-exclusion { grid-template-columns: 1fr; }
+  .santa-admin-exclusion > span { text-align: left; }
+  .santa-admin-exclusion .savebtn { width: 100%; }
+  .santa-countdown b { min-width: 60px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .santa-snow { display: none; }
+  .santa-gift, .gift-lid { transition: none; }
+  .santa-gift.opening .gift-body, .santa-gift.opening .gift-sparkles { animation: none; }
+  .santa-confetti { display: none; }
+}
+
+.hsanta { --santa-bordeaux: #7a263a; --santa-bordeaux-dark: #591a2a; }
+.hsanta .santa-gift:disabled, .santa-empty .santa-gift:disabled, .santa-handoff .santa-gift:disabled, .santa-done .santa-gift:disabled, .santa-celebration .santa-gift:disabled { opacity: 1; }

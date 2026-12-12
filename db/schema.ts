@@ -198,3 +198,74 @@ export const gratitudeNotes = pgTable("gratitude_notes", {
 ]);
 
 export type GratitudeNote = typeof gratitudeNotes.$inferSelect;
+
+
+// ── Babbo Natale Segreto ──
+export const secretSantaDrawStatusEnum = pgEnum("secret_santa_draw_status", ["not_started", "active", "paused", "completed"]);
+export const secretSantaParticipantStatusEnum = pgEnum("secret_santa_participant_status", ["pending", "approved"]);
+
+export const secretSantaEvents = pgTable("secret_santa_events", {
+  id: serial("id").primaryKey(),
+  title: varchar("title", { length: 160 }).notNull(),
+  exchangeAt: timestamp("exchange_at", { mode: "date", withTimezone: true }),
+  budget: varchar("budget", { length: 80 }).default("").notNull(),
+  location: varchar("location", { length: 255 }).default("").notNull(),
+  rules: text("rules").default("").notNull(),
+  drawStatus: secretSantaDrawStatusEnum("draw_status").default("not_started").notNull(),
+  registrationOpen: integer("registration_open").default(0).notNull(),
+  selfSignup: integer("self_signup").default(0).notNull(),
+  requireApproval: integer("require_approval").default(1).notNull(),
+  avoidReciprocal: integer("avoid_reciprocal").default(0).notNull(),
+  previousEventId: integer("previous_event_id"),
+  showOnHome: integer("show_on_home").default(1).notNull(),
+  archived: integer("archived").default(0).notNull(),
+  startedAt: timestamp("started_at", { mode: "date" }),
+  createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { mode: "date" }).defaultNow().notNull().$onUpdate(() => new Date()),
+}, (table) => [
+  index("secret_santa_events_public_idx").on(table.archived, table.createdAt),
+]);
+
+export const secretSantaParticipants = pgTable("secret_santa_participants", {
+  id: serial("id").primaryKey(),
+  eventId: integer("event_id").notNull().references(() => secretSantaEvents.id, { onDelete: "cascade" }),
+  displayName: varchar("display_name", { length: 160 }).notNull(),
+  normalizedName: varchar("normalized_name", { length: 160 }).notNull(),
+  status: secretSantaParticipantStatusEnum("status").default("approved").notNull(),
+  accessToken: varchar("access_token", { length: 80 }).notNull(),
+  pinHash: varchar("pin_hash", { length: 255 }),
+  pinFailedAttempts: integer("pin_failed_attempts").default(0).notNull(),
+  pinLockedUntil: timestamp("pin_locked_until", { mode: "date" }),
+  drawnAt: timestamp("drawn_at", { mode: "date" }),
+  completedAt: timestamp("completed_at", { mode: "date" }),
+  createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { mode: "date" }).defaultNow().notNull().$onUpdate(() => new Date()),
+}, (table) => [
+  uniqueIndex("secret_santa_participants_event_name_unique").on(table.eventId, table.normalizedName),
+  uniqueIndex("secret_santa_participants_token_unique").on(table.accessToken),
+  index("secret_santa_participants_event_status_idx").on(table.eventId, table.status),
+]);
+
+export const secretSantaAssignments = pgTable("secret_santa_assignments", {
+  id: serial("id").primaryKey(),
+  eventId: integer("event_id").notNull().references(() => secretSantaEvents.id, { onDelete: "cascade" }),
+  giverId: integer("giver_id").notNull().references(() => secretSantaParticipants.id, { onDelete: "cascade" }),
+  receiverId: integer("receiver_id").notNull().references(() => secretSantaParticipants.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex("secret_santa_assignments_event_giver_unique").on(table.eventId, table.giverId),
+  uniqueIndex("secret_santa_assignments_event_receiver_unique").on(table.eventId, table.receiverId),
+]);
+
+export const secretSantaExclusions = pgTable("secret_santa_exclusions", {
+  id: serial("id").primaryKey(),
+  eventId: integer("event_id").notNull().references(() => secretSantaEvents.id, { onDelete: "cascade" }),
+  giverId: integer("giver_id").notNull().references(() => secretSantaParticipants.id, { onDelete: "cascade" }),
+  excludedReceiverId: integer("excluded_receiver_id").notNull().references(() => secretSantaParticipants.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex("secret_santa_exclusions_unique").on(table.eventId, table.giverId, table.excludedReceiverId),
+]);
+
+export type SecretSantaEvent = typeof secretSantaEvents.$inferSelect;
+export type SecretSantaParticipant = typeof secretSantaParticipants.$inferSelect;

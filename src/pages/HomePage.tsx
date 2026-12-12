@@ -6,6 +6,7 @@ import { upcomingEvents, dayOfYear } from "@/lib/utils";
 import EventDetailDialog from "@/components/EventDetailDialog";
 import EventPosterButton from "@/components/EventPosterButton";
 import { GratitudeJar } from "@/components/GratitudeJar";
+import { GiftBox } from "@/components/SecretSantaVisuals";
 import type { AppEvent, Lang, Page } from "@/types";
 
 interface Props {
@@ -51,12 +52,14 @@ export default function HomePage({ t, lang, goPage, icoCal, icoJoin }: Props) {
   // Anteprima delle prime 4 richieste di preghiera approvate per la card in home.
   const prayersQuery = trpc.content.listPrayers.useQuery();
   const gratQuery = trpc.content.getGratitudePublic.useQuery(undefined);
+  const heroQuery = trpc.content.getHero.useQuery();
+  const santaQuery = trpc.secretSanta.getHome.useQuery();
   const prayerPreview = (prayersQuery.data ?? []).slice(0, 4);
 
   return (
     <>
       <div className="hero">
-        <img className="bg" src="assets/hero.jpg" alt="Giovani del gruppo GA Forlì seduti sull'erba al tramonto" />
+        <img className="bg" src={heroQuery.data?.image || "assets/hero.jpg"} alt="Giovani del gruppo GA Forlì seduti sull'erba al tramonto" />
         <div className="veil" />
         <div className="hbody">
           <div className="hand" aria-hidden="true">Fede · Amicizia · Servizio</div>
@@ -174,6 +177,18 @@ export default function HomePage({ t, lang, goPage, icoCal, icoJoin }: Props) {
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6" /></svg>
         </button>
       </section>
+
+      {santaQuery.data?.event && (
+        <section className="hsanta" aria-labelledby="hsanta-title">
+          <div className="hsanta-gift"><GiftBox opened /></div>
+          <div className="hsanta-info">
+            <span>NATALE · GA FORLÌ</span>
+            <h3 id="hsanta-title">Babbo Natale Segreto</h3>
+            <p>{santaQuery.data.event.title}{santaQuery.data.event.budget ? ` · Budget ${santaQuery.data.event.budget}` : ""}</p>
+          </div>
+          <button className="hsanta-cta" onClick={() => goPage("babbo")}>Scopri la sorpresa <span aria-hidden="true">→</span></button>
+        </section>
+      )}
 
       <section className="gamehome" aria-labelledby="gamehome-title">
         <span className="gamehome-kicker">TORRE DI BABELE · IL GIOCO 3D</span>

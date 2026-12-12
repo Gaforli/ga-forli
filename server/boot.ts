@@ -11,6 +11,14 @@ import { getDb } from "./queries/connection";
 const app = new Hono<{ Bindings: HttpBindings }>();
 
 app.use(bodyLimit({ maxSize: 50 * 1024 * 1024 }));
+app.use("/api/trpc/*", async (c, next) => {
+  await next();
+  if (c.req.path.includes("/secretSanta.")) {
+    c.header("Cache-Control", "no-store, max-age=0");
+    c.header("Pragma", "no-cache");
+    c.header("Vary", "*");
+  }
+});
 
 // Health check: keeps the site monitorable and doubles as the
 // Supabase keep-alive ping (a real query = database activity).

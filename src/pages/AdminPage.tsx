@@ -5,6 +5,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { CATS } from "@/i18n";
 import { fmtArchiveMonth, fmtDate } from "@/lib/utils";
 import GratitudeAdmin from "@/components/GratitudeAdmin";
+import SecretSantaAdmin from "@/components/SecretSantaAdmin";
 import type { Lang, Page, EventCategory, AppEvent } from "@/types";
 
 // Comprime l'immagine scelta dal Direttore GA (max 1400px, JPEG) e la
@@ -31,7 +32,7 @@ interface Props {
 export default function AdminPage({ t, lang, goPage }: Props) {
   const { user, isAuthenticated, isLoading, logout } = useAuth();
   const isAdmin = isAuthenticated && user?.role === "admin";
-  const [tab, setTab] = useState<"ev" | "tema" | "posters" | "archive" | "monthly" | "prayers" | "values" | "grat">("ev");
+  const [tab, setTab] = useState<"ev" | "tema" | "posters" | "archive" | "monthly" | "prayers" | "values" | "grat" | "santa">("ev");
 
   const utils = trpc.useUtils();
   const eventsQuery = trpc.content.listEvents.useQuery(undefined, { enabled: isAdmin });
@@ -234,6 +235,37 @@ export default function AdminPage({ t, lang, goPage }: Props) {
 
   const submitPosters = () => {
     savePosters.mutate({ images: postersList });
+  };
+
+  // ── Immagine di sfondo della hero (home): la gestisce solo il Direttore GA ──
+  const heroAdminQuery = trpc.content.getHero.useQuery(undefined, { enabled: isAdmin });
+  const [heroImg, setHeroImg] = useState<string | null>(null);
+  const [heroLoading, setHeroLoading] = useState(false);
+  const [heroMsg, setHeroMsg] = useState<{ text: string; ok: boolean } | null>(null);
+
+  const heroSaved = () => {
+    utils.content.getHero.invalidate();
+    setHeroMsg({ text: t("adm_hero_done"), ok: true });
+    setTimeout(() => setHeroMsg(null), 3000);
+  };
+  const saveHero = trpc.content.saveHero.useMutation({
+    onSuccess: () => { setHeroImg(null); heroSaved(); },
+    onError: () => setHeroMsg({ text: t("adm_perr"), ok: false }),
+  });
+
+  const pickHeroImg = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setHeroLoading(true);
+    setHeroMsg(null);
+    try {
+      setHeroImg(await fileToPosterDataUrl(file));
+    } catch {
+      setHeroMsg({ text: t("adm_perr"), ok: false });
+    } finally {
+      setHeroLoading(false);
+    }
   };
 
   // ── Card "I nostri valori": titoli e descrizioni per lingua ──
@@ -549,6 +581,7 @@ export default function AdminPage({ t, lang, goPage }: Props) {
           {t("adm_prayers")}{(pendingPrayersQuery.data?.length ?? 0) > 0 ? ` (${pendingPrayersQuery.data!.length})` : ""}
         </button>
         <button className={tab === "grat" ? "on" : ""} onClick={() => setTab("grat")}>{t("adm_grat")}</button>
+        <button className={tab === "santa" ? "on" : ""} onClick={() => setTab("santa")}>Babbo Natale Segreto</button>
       </div>
 
       {tab === "ev" && (
@@ -652,6 +685,41 @@ export default function AdminPage({ t, lang, goPage }: Props) {
       )}
 
       {tab === "posters" && (
+        <>
+        <div className="formcard">
+          <h4>{t("adm_hero")}</h4>
+          <p className="sub" style={{ marginBottom: 14 }}>{t("adm_hero_d")}</p>
+
+          <span className="flabel">{t("adm_hero_cur")}</span>
+          <div className="postercard" style={{ margin: "6px 0 16px" }}>
+            <img src={heroAdminQuery.data?.image || "assets/hero.jpg"} alt={t("adm_hero_cur")} />
+          </div>
+          {!heroAdminQuery.data?.image && (
+            <p className="sub" style={{ margin: "-8px 0 14px", fontSize: ".85rem" }}>{t("adm_hero_default")}</p>
+          )}
+
+          <label className="flabel" htmlFor="heroFile">{t("adm_poster_new")}</label>
+          <input className="finput" id="heroFile" type="file" accept="image/*" onChange={pickHeroImg} disabled={heroLoading} />
+          {heroLoading && <p className="sub" style={{ margin: "4px 0 10px", fontSize: ".85rem" }}>{t("adm_loading")}</p>}
+          {heroImg && (
+            <>
+              <span className="flabel" style={{ marginTop: 14 }}>{t("adm_poster_prev")}</span>
+              <div className="postercard" style={{ margin: "6px 0 14px" }}>
+                <img src={heroImg} alt={t("adm_poster_prev")} />
+              </div>
+              <button className="savebtn" onClick={() => saveHero.mutate({ image: heroImg })} disabled={saveHero.isPending}>
+                {t("adm_poster_save")}
+              </button>
+            </>
+          )}
+          {!heroImg && heroAdminQuery.data?.image && (
+            <button className="logoutbtn" onClick={() => { if (window.confirm(t("adm_hero_reset_c"))) saveHero.mutate({ image: "" }); }} disabled={saveHero.isPending}>
+              {t("adm_hero_reset")}
+            </button>
+          )}
+          {heroMsg && <span className="savedmsg" style={heroMsg.ok ? {} : { color: "var(--color-danger)" }}>{heroMsg.text}</span>}
+        </div>
+
         <div className="formcard">
           <h4>{t("adm_posters")}</h4>
           <p className="sub" style={{ marginBottom: 14 }}>{t("adm_posters_d")}</p>
@@ -693,6 +761,7 @@ export default function AdminPage({ t, lang, goPage }: Props) {
           )}
           {postersMsg && <span className="savedmsg" style={postersMsg.ok ? {} : { color: "var(--color-danger)" }}>{postersMsg.text}</span>}
         </div>
+        </>
       )}
 
       {tab === "values" && (
@@ -896,6 +965,7 @@ export default function AdminPage({ t, lang, goPage }: Props) {
 
 
       {tab === "grat" && <GratitudeAdmin t={t} lang={lang} />}
+      {tab === "santa" && <SecretSantaAdmin />}
 
       {tab === "prayers" && (
         <div>

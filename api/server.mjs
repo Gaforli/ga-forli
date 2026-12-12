@@ -25632,6 +25632,12 @@ __export(schema_exports, {
   posterArchive: () => posterArchive,
   prayerRequests: () => prayerRequests,
   roleEnum: () => roleEnum,
+  secretSantaAssignments: () => secretSantaAssignments,
+  secretSantaDrawStatusEnum: () => secretSantaDrawStatusEnum,
+  secretSantaEvents: () => secretSantaEvents,
+  secretSantaExclusions: () => secretSantaExclusions,
+  secretSantaParticipantStatusEnum: () => secretSantaParticipantStatusEnum,
+  secretSantaParticipants: () => secretSantaParticipants,
   siteContent: () => siteContent,
   users: () => users
 });
@@ -29261,6 +29267,67 @@ var gratitudeNotes = pgTable("gratitude_notes", {
   uniqueIndex("gratitude_notes_token_unique").on(table.clientToken),
   index("gratitude_notes_collection_status_idx").on(table.collectionId, table.status)
 ]);
+var secretSantaDrawStatusEnum = pgEnum("secret_santa_draw_status", ["not_started", "active", "paused", "completed"]);
+var secretSantaParticipantStatusEnum = pgEnum("secret_santa_participant_status", ["pending", "approved"]);
+var secretSantaEvents = pgTable("secret_santa_events", {
+  id: serial("id").primaryKey(),
+  title: varchar("title", { length: 160 }).notNull(),
+  exchangeAt: timestamp("exchange_at", { mode: "date", withTimezone: true }),
+  budget: varchar("budget", { length: 80 }).default("").notNull(),
+  location: varchar("location", { length: 255 }).default("").notNull(),
+  rules: text("rules").default("").notNull(),
+  drawStatus: secretSantaDrawStatusEnum("draw_status").default("not_started").notNull(),
+  registrationOpen: integer("registration_open").default(0).notNull(),
+  selfSignup: integer("self_signup").default(0).notNull(),
+  requireApproval: integer("require_approval").default(1).notNull(),
+  avoidReciprocal: integer("avoid_reciprocal").default(0).notNull(),
+  previousEventId: integer("previous_event_id"),
+  showOnHome: integer("show_on_home").default(1).notNull(),
+  archived: integer("archived").default(0).notNull(),
+  startedAt: timestamp("started_at", { mode: "date" }),
+  createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { mode: "date" }).defaultNow().notNull().$onUpdate(() => /* @__PURE__ */ new Date())
+}, (table) => [
+  index("secret_santa_events_public_idx").on(table.archived, table.createdAt)
+]);
+var secretSantaParticipants = pgTable("secret_santa_participants", {
+  id: serial("id").primaryKey(),
+  eventId: integer("event_id").notNull().references(() => secretSantaEvents.id, { onDelete: "cascade" }),
+  displayName: varchar("display_name", { length: 160 }).notNull(),
+  normalizedName: varchar("normalized_name", { length: 160 }).notNull(),
+  status: secretSantaParticipantStatusEnum("status").default("approved").notNull(),
+  accessToken: varchar("access_token", { length: 80 }).notNull(),
+  pinHash: varchar("pin_hash", { length: 255 }),
+  pinFailedAttempts: integer("pin_failed_attempts").default(0).notNull(),
+  pinLockedUntil: timestamp("pin_locked_until", { mode: "date" }),
+  drawnAt: timestamp("drawn_at", { mode: "date" }),
+  completedAt: timestamp("completed_at", { mode: "date" }),
+  createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { mode: "date" }).defaultNow().notNull().$onUpdate(() => /* @__PURE__ */ new Date())
+}, (table) => [
+  uniqueIndex("secret_santa_participants_event_name_unique").on(table.eventId, table.normalizedName),
+  uniqueIndex("secret_santa_participants_token_unique").on(table.accessToken),
+  index("secret_santa_participants_event_status_idx").on(table.eventId, table.status)
+]);
+var secretSantaAssignments = pgTable("secret_santa_assignments", {
+  id: serial("id").primaryKey(),
+  eventId: integer("event_id").notNull().references(() => secretSantaEvents.id, { onDelete: "cascade" }),
+  giverId: integer("giver_id").notNull().references(() => secretSantaParticipants.id, { onDelete: "cascade" }),
+  receiverId: integer("receiver_id").notNull().references(() => secretSantaParticipants.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull()
+}, (table) => [
+  uniqueIndex("secret_santa_assignments_event_giver_unique").on(table.eventId, table.giverId),
+  uniqueIndex("secret_santa_assignments_event_receiver_unique").on(table.eventId, table.receiverId)
+]);
+var secretSantaExclusions = pgTable("secret_santa_exclusions", {
+  id: serial("id").primaryKey(),
+  eventId: integer("event_id").notNull().references(() => secretSantaEvents.id, { onDelete: "cascade" }),
+  giverId: integer("giver_id").notNull().references(() => secretSantaParticipants.id, { onDelete: "cascade" }),
+  excludedReceiverId: integer("excluded_receiver_id").notNull().references(() => secretSantaParticipants.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull()
+}, (table) => [
+  uniqueIndex("secret_santa_exclusions_unique").on(table.eventId, table.giverId, table.excludedReceiverId)
+]);
 
 // ../../mnt/agents/output/app/node_modules/postgres/src/index.js
 import os from "os";
@@ -31717,6 +31784,7 @@ var POSTERS_KEY = "home_posters";
 var DEFAULT_POSTERS = ["assets/appuntamenti_ottobre.jpg"];
 var MONTHLY_KEY = "monthly_poster";
 var MAX_POSTER_CHARS = 6e6;
+var HERO_KEY = "hero_image";
 var VALUES_KEY = "home_values";
 var VALUES_LANGS = ["it", "en", "es", "pt"];
 var eventInput = external_exports.object({
@@ -31924,15 +31992,16 @@ var contentRouter = createRouter({
     desc: external_exports.string().max(2e3).default(""),
     date: external_exports.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data non valida").or(external_exports.literal("")).default(""),
     month: archiveMonthInput,
-    image: external_exports.string().min(1, "Immagine obbligatoria").max(MAX_POSTER_CHARS),
-    // eventId negativo = copia archiviata separata, così non collide con
-    // l'eventuale locandina già archiviata per lo stesso evento.
-    eventId: external_exports.number().int().positive().optional()
+    image: external_exports.string().min(1, "Immagine obbligatoria").max(MAX_POSTER_CHARS)
   })).mutation(async ({ input }) => {
     const db = getDb();
-    const archiveId = -(input.eventId ?? Date.now());
+    const FREE_ID_BASE = 1e9;
+    const [maxRow] = await db.select({
+      m: sql`coalesce(max(${posterArchive.eventId}), 0)`.mapWith(Number)
+    }).from(posterArchive);
+    const nextId = Math.max(FREE_ID_BASE, Number(maxRow?.m ?? 0) + 1);
     await db.insert(posterArchive).values({
-      eventId: archiveId,
+      eventId: nextId,
       archiveMonth: input.month,
       eventDate: input.date,
       eventTime: "",
@@ -32023,6 +32092,30 @@ var contentRouter = createRouter({
       await db.update(siteContent).set({ value }).where(eq(siteContent.key, MONTHLY_KEY));
     } else {
       await db.insert(siteContent).values({ key: MONTHLY_KEY, value });
+    }
+    return { ok: true };
+  }),
+  // ── Immagine di sfondo della hero (home) ──
+  getHero: publicQuery.query(async () => {
+    const db = getDb();
+    const rows = await db.select().from(siteContent).where(eq(siteContent.key, HERO_KEY));
+    if (!rows.length) return { image: "" };
+    try {
+      const parsed = JSON.parse(rows[0].value);
+      return { image: typeof parsed.image === "string" ? parsed.image : "" };
+    } catch {
+      return { image: "" };
+    }
+  }),
+  // Vuota = ripristina la foto predefinita.
+  saveHero: adminQuery.input(monthlyInput).mutation(async ({ input }) => {
+    const db = getDb();
+    const value = JSON.stringify({ image: input.image });
+    const rows = await db.select().from(siteContent).where(eq(siteContent.key, HERO_KEY));
+    if (rows.length) {
+      await db.update(siteContent).set({ value }).where(eq(siteContent.key, HERO_KEY));
+    } else {
+      await db.insert(siteContent).values({ key: HERO_KEY, value });
     }
     return { ok: true };
   }),
@@ -32458,12 +32551,718 @@ var gameRouter = createRouter({
   })
 });
 
+// server/secret-santa-router.ts
+import { randomBytes as randomBytes2, scryptSync, timingSafeEqual as timingSafeEqual2 } from "node:crypto";
+
+// server/secret-santa-algorithm.ts
+import { randomInt } from "node:crypto";
+function secureShuffle(items) {
+  const result = [...items];
+  for (let i = result.length - 1; i > 0; i -= 1) {
+    const j = randomInt(i + 1);
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
+function hasStaticPerfectMatching(allowed, n) {
+  const receiverToGiver = Array(n).fill(-1);
+  const visit = (giver, seen) => {
+    for (const receiver of allowed[giver]) {
+      if (seen[receiver]) continue;
+      seen[receiver] = true;
+      if (receiverToGiver[receiver] === -1 || visit(receiverToGiver[receiver], seen)) {
+        receiverToGiver[receiver] = giver;
+        return true;
+      }
+    }
+    return false;
+  };
+  for (let giver = 0; giver < n; giver += 1) {
+    if (!visit(giver, Array(n).fill(false))) return false;
+  }
+  return true;
+}
+function generateSantaAssignments(participants, constraints, maxSteps = 25e4) {
+  const n = participants.length;
+  if (n < 2) return { ok: false, reason: "no_static_solution", message: "Servono almeno due partecipanti." };
+  const indexById = new Map(participants.map((p, i) => [p.id, i]));
+  const excluded = new Set(
+    constraints.exclusions.filter(([a, b2]) => indexById.has(a) && indexById.has(b2)).map(([a, b2]) => `${indexById.get(a)}:${indexById.get(b2)}`)
+  );
+  const previous = new Set(constraints.previousPairs.map(([a, b2]) => `${a}:${b2}`));
+  const allowed = participants.map(
+    (giver, gi) => participants.flatMap((receiver, ri) => {
+      if (gi === ri || excluded.has(`${gi}:${ri}`)) return [];
+      if (previous.has(`${giver.normalizedName}:${receiver.normalizedName}`)) return [];
+      return [ri];
+    })
+  );
+  if (allowed.some((list) => list.length === 0) || !hasStaticPerfectMatching(allowed, n)) {
+    return {
+      ok: false,
+      reason: "no_static_solution",
+      message: "Con questi vincoli non esiste una soluzione: controlla le esclusioni, gli abbinamenti precedenti e che ogni persona abbia almeno un destinatario possibile."
+    };
+  }
+  const assignment = /* @__PURE__ */ new Map();
+  const usedReceivers = /* @__PURE__ */ new Set();
+  let steps = 0;
+  const candidatesFor = (giver) => allowed[giver].filter((receiver) => {
+    if (usedReceivers.has(receiver)) return false;
+    if (constraints.avoidReciprocal && assignment.get(receiver) === giver) return false;
+    return true;
+  });
+  const search = () => {
+    if (assignment.size === n) return true;
+    if (++steps > maxSteps) return false;
+    let chosen = -1;
+    let chosenCandidates = null;
+    for (let giver = 0; giver < n; giver += 1) {
+      if (assignment.has(giver)) continue;
+      const candidates = candidatesFor(giver);
+      if (candidates.length === 0) return false;
+      if (!chosenCandidates || candidates.length < chosenCandidates.length) {
+        chosen = giver;
+        chosenCandidates = candidates;
+      }
+    }
+    if (chosen < 0 || !chosenCandidates) return true;
+    for (const receiver of secureShuffle(chosenCandidates)) {
+      assignment.set(chosen, receiver);
+      usedReceivers.add(receiver);
+      let viable = true;
+      for (let giver = 0; giver < n && viable; giver += 1) {
+        if (!assignment.has(giver) && candidatesFor(giver).length === 0) viable = false;
+      }
+      if (viable) {
+        for (let r = 0; r < n && viable; r += 1) {
+          if (usedReceivers.has(r)) continue;
+          let possible = false;
+          for (let giver = 0; giver < n; giver += 1) {
+            if (!assignment.has(giver) && candidatesFor(giver).includes(r)) {
+              possible = true;
+              break;
+            }
+          }
+          if (!possible) viable = false;
+        }
+      }
+      if (viable && search()) return true;
+      assignment.delete(chosen);
+      usedReceivers.delete(receiver);
+      if (steps > maxSteps) return false;
+    }
+    return false;
+  };
+  if (!search()) {
+    return {
+      ok: false,
+      reason: "search_limit",
+      message: "Non \xE8 stata trovata una soluzione entro il limite di sicurezza. Riduci o rendi pi\xF9 mirate le esclusioni, oppure disattiva temporaneamente il divieto di coppie reciproche."
+    };
+  }
+  return {
+    ok: true,
+    steps,
+    pairs: participants.map((giver, gi) => ({
+      giverId: giver.id,
+      receiverId: participants[assignment.get(gi)].id
+    }))
+  };
+}
+
+// server/secret-santa-router.ts
+var pinSchema = external_exports.string().regex(/^\d{4,8}$/, "Il PIN deve contenere da 4 a 8 cifre").or(external_exports.literal("")).optional();
+var isoDateSchema = external_exports.string().max(40).nullable().refine((value) => !value || !Number.isNaN(Date.parse(value)), "Data non valida");
+var eventFields = {
+  title: external_exports.string().trim().min(2).max(160),
+  exchangeAt: isoDateSchema,
+  budget: external_exports.string().trim().max(80).default(""),
+  location: external_exports.string().trim().max(255).default(""),
+  rules: external_exports.string().trim().max(5e3).default(""),
+  registrationOpen: external_exports.boolean().default(false),
+  selfSignup: external_exports.boolean().default(false),
+  requireApproval: external_exports.boolean().default(true),
+  avoidReciprocal: external_exports.boolean().default(false),
+  previousEventId: external_exports.number().int().positive().nullable().default(null),
+  showOnHome: external_exports.boolean().default(true)
+};
+var eventInput2 = external_exports.object(eventFields);
+var idInput = external_exports.object({ eventId: external_exports.number().int().positive() });
+var resetInput = external_exports.object({ confirmReset: external_exports.boolean().default(false) });
+function normalizeName(name) {
+  return name.normalize("NFD").replace(new RegExp("\\p{Diacritic}", "gu"), "").toLocaleLowerCase("it").replace(/\s+/g, " ").trim();
+}
+function newToken() {
+  return randomBytes2(32).toString("base64url");
+}
+function hashPin(pin) {
+  const salt = randomBytes2(16).toString("hex");
+  return `scrypt$${salt}$${scryptSync(pin, salt, 64).toString("hex")}`;
+}
+function verifyPin(pin, stored) {
+  const [kind, salt, digest] = stored.split("$");
+  if (kind !== "scrypt" || !salt || !digest) return false;
+  const expected = Buffer.from(digest, "hex");
+  const actual = scryptSync(pin, salt, expected.length);
+  return expected.length === actual.length && timingSafeEqual2(expected, actual);
+}
+function asDate(value) {
+  return value ? new Date(value) : null;
+}
+function publicEvent(event) {
+  return {
+    id: event.id,
+    title: event.title,
+    exchangeAt: event.exchangeAt,
+    budget: event.budget,
+    location: event.location,
+    rules: event.rules,
+    drawStatus: event.drawStatus,
+    registrationOpen: Boolean(event.registrationOpen),
+    selfSignup: Boolean(event.selfSignup),
+    requireApproval: Boolean(event.requireApproval)
+  };
+}
+function fail(code, message2) {
+  throw new TRPCError({ code, message: message2 });
+}
+async function lockedEvent(tx, eventId) {
+  const database = tx;
+  const [event] = await database.select().from(secretSantaEvents).where(eq(secretSantaEvents.id, eventId)).for("update").limit(1);
+  if (!event) fail("NOT_FOUND", "Evento non trovato.");
+  if (event.archived) fail("CONFLICT", "L'evento \xE8 archiviato e non pu\xF2 essere modificato.");
+  return event;
+}
+async function resetDraw(tx, eventId) {
+  const database = tx;
+  await database.delete(secretSantaAssignments).where(eq(secretSantaAssignments.eventId, eventId));
+  await database.update(secretSantaParticipants).set({ drawnAt: null, completedAt: null }).where(eq(secretSantaParticipants.eventId, eventId));
+  await database.update(secretSantaEvents).set({ drawStatus: "not_started", startedAt: null }).where(eq(secretSantaEvents.id, eventId));
+}
+function requireResetIfStarted(event, confirmReset) {
+  if (event.drawStatus !== "not_started" && !confirmReset) {
+    fail("CONFLICT", "L'elenco \xE8 bloccato dopo l'avvio. Per modificarlo devi autorizzare esplicitamente l'annullamento di tutti gli abbinamenti precedenti.");
+  }
+}
+async function getConstraints(db, event) {
+  const exclusions = await db.select().from(secretSantaExclusions).where(eq(secretSantaExclusions.eventId, event.id));
+  const previousPairs = [];
+  if (event.previousEventId) {
+    const previousParticipants = await db.select().from(secretSantaParticipants).where(eq(secretSantaParticipants.eventId, event.previousEventId));
+    const previousAssignments = await db.select().from(secretSantaAssignments).where(eq(secretSantaAssignments.eventId, event.previousEventId));
+    const names = new Map(previousParticipants.map((p) => [p.id, p.normalizedName]));
+    for (const pair of previousAssignments) {
+      const giver = names.get(pair.giverId);
+      const receiver = names.get(pair.receiverId);
+      if (giver && receiver) previousPairs.push([giver, receiver]);
+    }
+  }
+  return {
+    exclusions: exclusions.map((row) => [row.giverId, row.excludedReceiverId]),
+    avoidReciprocal: Boolean(event.avoidReciprocal),
+    previousPairs
+  };
+}
+async function progressFor(db, eventId) {
+  const participants = await db.select().from(secretSantaParticipants).where(and(eq(secretSantaParticipants.eventId, eventId), eq(secretSantaParticipants.status, "approved")));
+  const completed = participants.filter((p) => p.completedAt).length;
+  return { total: participants.length, completed, remaining: participants.length - completed, percent: participants.length ? Math.round(completed / participants.length * 100) : 0 };
+}
+async function latestPublicEvent(db) {
+  const [event] = await db.select().from(secretSantaEvents).where(eq(secretSantaEvents.archived, 0)).orderBy(desc(secretSantaEvents.createdAt), desc(secretSantaEvents.id)).limit(1);
+  return event;
+}
+var revealInput = external_exports.object({
+  eventId: external_exports.number().int().positive(),
+  participantId: external_exports.number().int().positive(),
+  pin: external_exports.string().max(8).default(""),
+  recovery: external_exports.boolean().default(false)
+});
+var personalRevealInput = external_exports.object({ token: external_exports.string().min(20).max(80), pin: external_exports.string().max(8).default("") });
+var acknowledgeInput = external_exports.object({ eventId: external_exports.number().int().positive(), participantId: external_exports.number().int().positive() });
+async function revealShared(input) {
+  const db = getDb();
+  const result = await db.transaction(async (tx) => {
+    const event = await lockedEvent(tx, input.eventId);
+    const canRecover = input.recovery && (event.drawStatus === "active" || event.drawStatus === "completed");
+    if (event.drawStatus !== "active" && !canRecover) return { error: "L'estrazione non \xE8 attiva in questo momento." };
+    const database = tx;
+    const [participant] = await database.select().from(secretSantaParticipants).where(and(eq(secretSantaParticipants.id, input.participantId), eq(secretSantaParticipants.eventId, event.id), eq(secretSantaParticipants.status, "approved"))).for("update").limit(1);
+    if (!participant) return { error: "Partecipante non trovato." };
+    if (!input.recovery && participant.completedAt) return { error: "Hai gi\xE0 completato l'estrazione. Usa il recupero del tuo abbinamento." };
+    const pinError = await checkParticipantPin(database, participant, input.pin);
+    if (pinError) return pinError;
+    return readOwnAssignment(database, event, participant);
+  });
+  if ("error" in result) {
+    const message2 = result.error ?? "Operazione non disponibile.";
+    fail(message2.includes("PIN") ? "FORBIDDEN" : "CONFLICT", message2);
+  }
+  return result;
+}
+async function revealPersonal(input) {
+  const db = getDb();
+  const [preview] = await db.select().from(secretSantaParticipants).where(eq(secretSantaParticipants.accessToken, input.token)).limit(1);
+  if (!preview) fail("NOT_FOUND", "Questo link personale non \xE8 valido o \xE8 stato revocato.");
+  const result = await db.transaction(async (tx) => {
+    const event = await lockedEvent(tx, preview.eventId);
+    if (event.drawStatus !== "active" && event.drawStatus !== "completed") return { error: "L'estrazione non \xE8 attiva in questo momento." };
+    const database = tx;
+    const [participant] = await database.select().from(secretSantaParticipants).where(and(eq(secretSantaParticipants.id, preview.id), eq(secretSantaParticipants.accessToken, input.token))).for("update").limit(1);
+    if (!participant) return { error: "Questo link personale non \xE8 pi\xF9 valido." };
+    const pinError = await checkParticipantPin(database, participant, input.pin);
+    if (pinError) return pinError;
+    return readOwnAssignment(database, event, participant);
+  });
+  if ("error" in result) {
+    const message2 = result.error ?? "Operazione non disponibile.";
+    fail(message2.includes("PIN") ? "FORBIDDEN" : "CONFLICT", message2);
+  }
+  return result;
+}
+async function checkParticipantPin(db, participant, pin) {
+  const now = /* @__PURE__ */ new Date();
+  if (participant.pinLockedUntil && participant.pinLockedUntil > now) {
+    const seconds = Math.max(1, Math.ceil((participant.pinLockedUntil.getTime() - now.getTime()) / 1e3));
+    return { error: `PIN temporaneamente bloccato. Riprova tra ${seconds} secondi.` };
+  }
+  if (participant.pinHash && !verifyPin(pin, participant.pinHash)) {
+    const attempts = participant.pinFailedAttempts + 1;
+    const locked = attempts >= 5;
+    await db.update(secretSantaParticipants).set({
+      pinFailedAttempts: locked ? 0 : attempts,
+      pinLockedUntil: locked ? new Date(Date.now() + 6e4) : null
+    }).where(eq(secretSantaParticipants.id, participant.id));
+    return { error: locked ? "PIN non corretto. Troppi tentativi: attendi 60 secondi." : `PIN non corretto. Tentativi rimanenti: ${5 - attempts}.` };
+  }
+  if (participant.pinFailedAttempts || participant.pinLockedUntil) {
+    await db.update(secretSantaParticipants).set({ pinFailedAttempts: 0, pinLockedUntil: null }).where(eq(secretSantaParticipants.id, participant.id));
+  }
+  return null;
+}
+async function readOwnAssignment(db, event, participant) {
+  const [assignment] = await db.select().from(secretSantaAssignments).where(and(eq(secretSantaAssignments.eventId, event.id), eq(secretSantaAssignments.giverId, participant.id))).limit(1);
+  if (!assignment) return { error: "Abbinamento non disponibile. Contatta il Direttore GA." };
+  const [receiver] = await db.select({ id: secretSantaParticipants.id, displayName: secretSantaParticipants.displayName }).from(secretSantaParticipants).where(eq(secretSantaParticipants.id, assignment.receiverId)).limit(1);
+  if (!receiver) return { error: "Destinatario non disponibile. Contatta il Direttore GA." };
+  if (!participant.drawnAt) {
+    await db.update(secretSantaParticipants).set({ drawnAt: /* @__PURE__ */ new Date() }).where(eq(secretSantaParticipants.id, participant.id));
+  }
+  return {
+    recipientName: receiver.displayName,
+    participantName: participant.displayName,
+    completed: Boolean(participant.completedAt),
+    event: publicEvent(event)
+  };
+}
+async function acknowledgeShared(input) {
+  const db = getDb();
+  return db.transaction(async (tx) => {
+    const event = await lockedEvent(tx, input.eventId);
+    const database = tx;
+    const [participant] = await database.select().from(secretSantaParticipants).where(and(eq(secretSantaParticipants.id, input.participantId), eq(secretSantaParticipants.eventId, event.id))).for("update").limit(1);
+    if (!participant || !participant.drawnAt) fail("CONFLICT", "Prima devi scoprire il tuo abbinamento.");
+    if (!participant.completedAt) {
+      await database.update(secretSantaParticipants).set({ completedAt: /* @__PURE__ */ new Date() }).where(eq(secretSantaParticipants.id, participant.id));
+    }
+    const progress = await progressFor(database, event.id);
+    if (progress.total > 0 && progress.completed === progress.total && event.drawStatus !== "completed") {
+      await database.update(secretSantaEvents).set({ drawStatus: "completed" }).where(eq(secretSantaEvents.id, event.id));
+    }
+    return { ...progress, allComplete: progress.total > 0 && progress.completed === progress.total };
+  });
+}
+var secretSantaRouter = createRouter({
+  getPublic: publicQuery.query(async () => {
+    const db = getDb();
+    const event = await latestPublicEvent(db);
+    if (!event) return { event: null, participants: [], progress: { total: 0, completed: 0, remaining: 0, percent: 0 } };
+    const participants = event.drawStatus === "active" ? await db.select({ id: secretSantaParticipants.id, displayName: secretSantaParticipants.displayName }).from(secretSantaParticipants).where(and(eq(secretSantaParticipants.eventId, event.id), eq(secretSantaParticipants.status, "approved"), sql`${secretSantaParticipants.completedAt} is null`)).orderBy(asc(secretSantaParticipants.displayName), asc(secretSantaParticipants.id)) : [];
+    return { event: publicEvent(event), participants, progress: await progressFor(db, event.id) };
+  }),
+  getHome: publicQuery.query(async () => {
+    const event = await latestPublicEvent(getDb());
+    return event?.showOnHome ? { event: publicEvent(event) } : { event: null };
+  }),
+  listRecovery: publicQuery.input(idInput).query(async ({ input }) => {
+    const db = getDb();
+    const [event] = await db.select().from(secretSantaEvents).where(and(eq(secretSantaEvents.id, input.eventId), eq(secretSantaEvents.archived, 0))).limit(1);
+    if (!event || event.drawStatus !== "active" && event.drawStatus !== "completed") return [];
+    return db.select({ id: secretSantaParticipants.id, displayName: secretSantaParticipants.displayName }).from(secretSantaParticipants).where(and(eq(secretSantaParticipants.eventId, event.id), eq(secretSantaParticipants.status, "approved"), sql`${secretSantaParticipants.completedAt} is not null`)).orderBy(asc(secretSantaParticipants.displayName), asc(secretSantaParticipants.id));
+  }),
+  getPersonal: publicQuery.input(external_exports.object({ token: external_exports.string().min(20).max(80) })).query(async ({ input }) => {
+    const db = getDb();
+    const [participant] = await db.select().from(secretSantaParticipants).where(eq(secretSantaParticipants.accessToken, input.token)).limit(1);
+    if (!participant) return null;
+    const [event] = await db.select().from(secretSantaEvents).where(and(eq(secretSantaEvents.id, participant.eventId), eq(secretSantaEvents.archived, 0))).limit(1);
+    if (!event) return null;
+    return {
+      participantName: participant.displayName,
+      requiresPin: Boolean(participant.pinHash),
+      hasDrawn: Boolean(participant.drawnAt),
+      completed: Boolean(participant.completedAt),
+      event: publicEvent(event)
+    };
+  }),
+  selfSignup: publicQuery.input(external_exports.object({
+    eventId: external_exports.number().int().positive(),
+    displayName: external_exports.string().trim().min(2).max(160),
+    pin: pinSchema
+  })).mutation(async ({ input }) => {
+    const db = getDb();
+    return db.transaction(async (tx) => {
+      const event = await lockedEvent(tx, input.eventId);
+      if (!event.selfSignup || !event.registrationOpen || event.drawStatus !== "not_started") {
+        fail("CONFLICT", "Le iscrizioni autonome non sono aperte.");
+      }
+      const database = tx;
+      const normalizedName = normalizeName(input.displayName);
+      const [duplicate] = await database.select({ id: secretSantaParticipants.id }).from(secretSantaParticipants).where(and(eq(secretSantaParticipants.eventId, event.id), eq(secretSantaParticipants.normalizedName, normalizedName))).limit(1);
+      if (duplicate) fail("CONFLICT", "Questo nome \xE8 gi\xE0 presente. Se sei un omonimo, aggiungi un elemento distintivo.");
+      const status = event.requireApproval ? "pending" : "approved";
+      await database.insert(secretSantaParticipants).values({
+        eventId: event.id,
+        displayName: input.displayName.trim(),
+        normalizedName,
+        status,
+        accessToken: newToken(),
+        pinHash: input.pin ? hashPin(input.pin) : null
+      });
+      return { status, message: status === "pending" ? "Iscrizione inviata: attendi l'approvazione dello staff." : "Iscrizione completata. Ti aspettiamo per l'estrazione!" };
+    });
+  }),
+  revealShared: publicQuery.input(revealInput).mutation(({ input }) => revealShared(input)),
+  acknowledgeShared: publicQuery.input(acknowledgeInput).mutation(({ input }) => acknowledgeShared(input)),
+  revealPersonal: publicQuery.input(personalRevealInput).mutation(({ input }) => revealPersonal(input)),
+  acknowledgePersonal: publicQuery.input(personalRevealInput.pick({ token: true })).mutation(async ({ input }) => {
+    const db = getDb();
+    const [participant] = await db.select().from(secretSantaParticipants).where(eq(secretSantaParticipants.accessToken, input.token)).limit(1);
+    if (!participant) fail("NOT_FOUND", "Link personale non valido o revocato.");
+    return acknowledgeShared({ eventId: participant.eventId, participantId: participant.id });
+  }),
+  listEvents: adminQuery.query(async () => {
+    const db = getDb();
+    const events2 = await db.select().from(secretSantaEvents).orderBy(desc(secretSantaEvents.createdAt), desc(secretSantaEvents.id));
+    const participants = await db.select().from(secretSantaParticipants).where(inArray(secretSantaParticipants.eventId, events2.length ? events2.map((e) => e.id) : [-1]));
+    return events2.map((event) => {
+      const own = participants.filter((p) => p.eventId === event.id);
+      const approved = own.filter((p) => p.status === "approved");
+      const completed = approved.filter((p) => p.completedAt).length;
+      return {
+        ...publicEvent(event),
+        archived: Boolean(event.archived),
+        avoidReciprocal: Boolean(event.avoidReciprocal),
+        previousEventId: event.previousEventId,
+        showOnHome: Boolean(event.showOnHome),
+        createdAt: event.createdAt,
+        participantCount: own.length,
+        pendingCount: own.filter((p) => p.status === "pending").length,
+        progress: { total: approved.length, completed, remaining: approved.length - completed, percent: approved.length ? Math.round(completed / approved.length * 100) : 0 }
+      };
+    });
+  }),
+  getEvent: adminQuery.input(idInput).query(async ({ input }) => {
+    const db = getDb();
+    const [event] = await db.select().from(secretSantaEvents).where(eq(secretSantaEvents.id, input.eventId)).limit(1);
+    if (!event) fail("NOT_FOUND", "Evento non trovato.");
+    const participants = await db.select().from(secretSantaParticipants).where(eq(secretSantaParticipants.eventId, event.id)).orderBy(asc(secretSantaParticipants.displayName), asc(secretSantaParticipants.id));
+    const exclusions = await db.select().from(secretSantaExclusions).where(eq(secretSantaExclusions.eventId, event.id)).orderBy(asc(secretSantaExclusions.id));
+    return {
+      event: {
+        ...publicEvent(event),
+        archived: Boolean(event.archived),
+        avoidReciprocal: Boolean(event.avoidReciprocal),
+        previousEventId: event.previousEventId,
+        showOnHome: Boolean(event.showOnHome),
+        startedAt: event.startedAt
+      },
+      participants: participants.map((p) => ({
+        id: p.id,
+        displayName: p.displayName,
+        status: p.status,
+        accessToken: p.accessToken,
+        pinConfigured: Boolean(p.pinHash),
+        drawnAt: p.drawnAt,
+        completedAt: p.completedAt
+      })),
+      exclusions: exclusions.map((x) => ({ id: x.id, giverId: x.giverId, receiverId: x.excludedReceiverId })),
+      progress: await progressFor(db, event.id)
+    };
+  }),
+  createEvent: adminQuery.input(eventInput2).mutation(async ({ input }) => {
+    const db = getDb();
+    await db.insert(secretSantaEvents).values({
+      title: input.title,
+      exchangeAt: asDate(input.exchangeAt),
+      budget: input.budget,
+      location: input.location,
+      rules: input.rules,
+      registrationOpen: input.registrationOpen ? 1 : 0,
+      selfSignup: input.selfSignup ? 1 : 0,
+      requireApproval: input.requireApproval ? 1 : 0,
+      avoidReciprocal: input.avoidReciprocal ? 1 : 0,
+      previousEventId: input.previousEventId,
+      showOnHome: input.showOnHome ? 1 : 0
+    });
+    return { ok: true };
+  }),
+  updateEvent: adminQuery.input(external_exports.object({ eventId: external_exports.number().int().positive(), ...eventFields, ...resetInput.shape })).mutation(async ({ input }) => {
+    const db = getDb();
+    await db.transaction(async (tx) => {
+      const event = await lockedEvent(tx, input.eventId);
+      const rulesChanged = Boolean(event.avoidReciprocal) !== input.avoidReciprocal || event.previousEventId !== input.previousEventId;
+      if (rulesChanged) requireResetIfStarted(event, input.confirmReset);
+      const database = tx;
+      if (rulesChanged && event.drawStatus !== "not_started") await resetDraw(database, event.id);
+      await database.update(secretSantaEvents).set({
+        title: input.title,
+        exchangeAt: asDate(input.exchangeAt),
+        budget: input.budget,
+        location: input.location,
+        rules: input.rules,
+        registrationOpen: input.registrationOpen ? 1 : 0,
+        selfSignup: input.selfSignup ? 1 : 0,
+        requireApproval: input.requireApproval ? 1 : 0,
+        avoidReciprocal: input.avoidReciprocal ? 1 : 0,
+        previousEventId: input.previousEventId,
+        showOnHome: input.showOnHome ? 1 : 0
+      }).where(eq(secretSantaEvents.id, event.id));
+    });
+    return { ok: true };
+  }),
+  addParticipant: adminQuery.input(external_exports.object({
+    eventId: external_exports.number().int().positive(),
+    displayName: external_exports.string().trim().min(2).max(160),
+    pin: pinSchema,
+    ...resetInput.shape
+  })).mutation(async ({ input }) => {
+    const db = getDb();
+    return db.transaction(async (tx) => {
+      const event = await lockedEvent(tx, input.eventId);
+      requireResetIfStarted(event, input.confirmReset);
+      const database = tx;
+      if (event.drawStatus !== "not_started") await resetDraw(database, event.id);
+      const normalizedName = normalizeName(input.displayName);
+      const [duplicate] = await database.select({ id: secretSantaParticipants.id }).from(secretSantaParticipants).where(and(eq(secretSantaParticipants.eventId, event.id), eq(secretSantaParticipants.normalizedName, normalizedName))).limit(1);
+      if (duplicate) fail("CONFLICT", "Nome gi\xE0 presente: per gli omonimi usa un nome visualizzato distinguibile, per esempio \xABMarco R.\xBB.");
+      await database.insert(secretSantaParticipants).values({
+        eventId: event.id,
+        displayName: input.displayName.trim(),
+        normalizedName,
+        accessToken: newToken(),
+        pinHash: input.pin ? hashPin(input.pin) : null,
+        status: "approved"
+      });
+      return { ok: true };
+    });
+  }),
+  addParticipantsBulk: adminQuery.input(external_exports.object({
+    eventId: external_exports.number().int().positive(),
+    names: external_exports.array(external_exports.string().trim().min(2).max(160)).min(1).max(100),
+    ...resetInput.shape
+  })).mutation(async ({ input }) => {
+    const db = getDb();
+    return db.transaction(async (tx) => {
+      const event = await lockedEvent(tx, input.eventId);
+      const database = tx;
+      const existing = await database.select().from(secretSantaParticipants).where(eq(secretSantaParticipants.eventId, event.id));
+      const seen = new Set(existing.map((p) => p.normalizedName));
+      const duplicates = [];
+      const toAdd = input.names.filter((name) => {
+        const normalized = normalizeName(name);
+        if (seen.has(normalized)) {
+          duplicates.push(name);
+          return false;
+        }
+        seen.add(normalized);
+        return true;
+      });
+      if (toAdd.length) {
+        requireResetIfStarted(event, input.confirmReset);
+        if (event.drawStatus !== "not_started") await resetDraw(database, event.id);
+        await database.insert(secretSantaParticipants).values(toAdd.map((name) => ({
+          eventId: event.id,
+          displayName: name.trim(),
+          normalizedName: normalizeName(name),
+          accessToken: newToken(),
+          status: "approved"
+        })));
+      }
+      return { added: toAdd.length, duplicates };
+    });
+  }),
+  updateParticipant: adminQuery.input(external_exports.object({
+    eventId: external_exports.number().int().positive(),
+    participantId: external_exports.number().int().positive(),
+    displayName: external_exports.string().trim().min(2).max(160),
+    status: external_exports.enum(["pending", "approved"]),
+    pin: pinSchema,
+    ...resetInput.shape
+  })).mutation(async ({ input }) => {
+    const db = getDb();
+    await db.transaction(async (tx) => {
+      const event = await lockedEvent(tx, input.eventId);
+      const database = tx;
+      const [participant] = await database.select().from(secretSantaParticipants).where(and(eq(secretSantaParticipants.id, input.participantId), eq(secretSantaParticipants.eventId, event.id))).for("update").limit(1);
+      if (!participant) fail("NOT_FOUND", "Partecipante non trovato.");
+      const normalizedName = normalizeName(input.displayName);
+      const identityChanged = participant.normalizedName !== normalizedName || participant.status !== input.status;
+      if (identityChanged) {
+        requireResetIfStarted(event, input.confirmReset);
+        if (event.drawStatus !== "not_started") await resetDraw(database, event.id);
+        const [duplicate] = await database.select({ id: secretSantaParticipants.id }).from(secretSantaParticipants).where(and(eq(secretSantaParticipants.eventId, event.id), eq(secretSantaParticipants.normalizedName, normalizedName))).limit(1);
+        if (duplicate && duplicate.id !== participant.id) fail("CONFLICT", "Esiste gi\xE0 un partecipante con questo nome.");
+      }
+      await database.update(secretSantaParticipants).set({
+        displayName: input.displayName.trim(),
+        normalizedName,
+        status: input.status,
+        ...input.pin !== void 0 ? { pinHash: input.pin ? hashPin(input.pin) : null, pinFailedAttempts: 0, pinLockedUntil: null } : {}
+      }).where(eq(secretSantaParticipants.id, participant.id));
+    });
+    return { ok: true };
+  }),
+  deleteParticipant: adminQuery.input(external_exports.object({
+    eventId: external_exports.number().int().positive(),
+    participantId: external_exports.number().int().positive(),
+    ...resetInput.shape
+  })).mutation(async ({ input }) => {
+    const db = getDb();
+    await db.transaction(async (tx) => {
+      const event = await lockedEvent(tx, input.eventId);
+      requireResetIfStarted(event, input.confirmReset);
+      const database = tx;
+      if (event.drawStatus !== "not_started") await resetDraw(database, event.id);
+      await database.delete(secretSantaExclusions).where(and(
+        eq(secretSantaExclusions.eventId, event.id),
+        or(eq(secretSantaExclusions.giverId, input.participantId), eq(secretSantaExclusions.excludedReceiverId, input.participantId))
+      ));
+      await database.delete(secretSantaParticipants).where(and(eq(secretSantaParticipants.id, input.participantId), eq(secretSantaParticipants.eventId, event.id)));
+    });
+    return { ok: true };
+  }),
+  regenerateToken: adminQuery.input(external_exports.object({ eventId: external_exports.number().int().positive(), participantId: external_exports.number().int().positive() })).mutation(async ({ input }) => {
+    const db = getDb();
+    const accessToken = newToken();
+    await db.update(secretSantaParticipants).set({ accessToken }).where(and(
+      eq(secretSantaParticipants.id, input.participantId),
+      eq(secretSantaParticipants.eventId, input.eventId)
+    ));
+    return { accessToken };
+  }),
+  addExclusion: adminQuery.input(external_exports.object({
+    eventId: external_exports.number().int().positive(),
+    giverId: external_exports.number().int().positive(),
+    receiverId: external_exports.number().int().positive(),
+    reciprocal: external_exports.boolean().default(false),
+    ...resetInput.shape
+  })).mutation(async ({ input }) => {
+    if (input.giverId === input.receiverId) fail("BAD_REQUEST", "Non serve un'esclusione verso s\xE9 stessi: \xE8 gi\xE0 garantita.");
+    const db = getDb();
+    await db.transaction(async (tx) => {
+      const event = await lockedEvent(tx, input.eventId);
+      requireResetIfStarted(event, input.confirmReset);
+      const database = tx;
+      const valid = await database.select({ id: secretSantaParticipants.id }).from(secretSantaParticipants).where(and(eq(secretSantaParticipants.eventId, event.id), inArray(secretSantaParticipants.id, [input.giverId, input.receiverId])));
+      if (valid.length !== 2) fail("BAD_REQUEST", "I partecipanti selezionati non appartengono a questo evento.");
+      if (event.drawStatus !== "not_started") await resetDraw(database, event.id);
+      const pairs = [[input.giverId, input.receiverId]];
+      if (input.reciprocal) pairs.push([input.receiverId, input.giverId]);
+      for (const [giverId, excludedReceiverId] of pairs) {
+        const [found] = await database.select({ id: secretSantaExclusions.id }).from(secretSantaExclusions).where(and(
+          eq(secretSantaExclusions.eventId, event.id),
+          eq(secretSantaExclusions.giverId, giverId),
+          eq(secretSantaExclusions.excludedReceiverId, excludedReceiverId)
+        )).limit(1);
+        if (!found) await database.insert(secretSantaExclusions).values({ eventId: event.id, giverId, excludedReceiverId });
+      }
+    });
+    return { ok: true };
+  }),
+  deleteExclusion: adminQuery.input(external_exports.object({ id: external_exports.number().int().positive(), eventId: external_exports.number().int().positive(), ...resetInput.shape })).mutation(async ({ input }) => {
+    const db = getDb();
+    await db.transaction(async (tx) => {
+      const event = await lockedEvent(tx, input.eventId);
+      requireResetIfStarted(event, input.confirmReset);
+      const database = tx;
+      if (event.drawStatus !== "not_started") await resetDraw(database, event.id);
+      await database.delete(secretSantaExclusions).where(and(eq(secretSantaExclusions.id, input.id), eq(secretSantaExclusions.eventId, event.id)));
+    });
+    return { ok: true };
+  }),
+  checkSolution: adminQuery.input(idInput).query(async ({ input }) => {
+    const db = getDb();
+    const [event] = await db.select().from(secretSantaEvents).where(eq(secretSantaEvents.id, input.eventId)).limit(1);
+    if (!event) fail("NOT_FOUND", "Evento non trovato.");
+    const participants = await db.select().from(secretSantaParticipants).where(and(eq(secretSantaParticipants.eventId, event.id), eq(secretSantaParticipants.status, "approved")));
+    if (participants.length < 2) return { possible: false, message: "Servono almeno due partecipanti approvati." };
+    const constraints = await getConstraints(db, event);
+    const result = generateSantaAssignments(participants, constraints);
+    return result.ok ? { possible: true, message: `Soluzione verificata per ${participants.length} partecipanti: nessuno estrae s\xE9 stesso e tutti ricevono un regalo.` } : { possible: false, message: result.message };
+  }),
+  startDraw: adminQuery.input(idInput).mutation(async ({ input }) => {
+    const db = getDb();
+    return db.transaction(async (tx) => {
+      const event = await lockedEvent(tx, input.eventId);
+      if (event.drawStatus !== "not_started") fail("CONFLICT", "Gli abbinamenti sono gi\xE0 stati generati: nessuna nuova estrazione casuale verr\xE0 eseguita.");
+      const database = tx;
+      const all = await database.select().from(secretSantaParticipants).where(eq(secretSantaParticipants.eventId, event.id)).for("update");
+      if (all.some((p) => p.status === "pending")) fail("CONFLICT", "Approva o elimina prima le iscrizioni in attesa, cos\xEC nessuno verr\xE0 escluso per errore.");
+      if (all.length < 2) fail("BAD_REQUEST", "Servono almeno due partecipanti.");
+      const constraints = await getConstraints(database, event);
+      const result = generateSantaAssignments(all, constraints);
+      if (!result.ok) fail("BAD_REQUEST", result.message);
+      await database.insert(secretSantaAssignments).values(result.pairs.map((pair) => ({ eventId: event.id, ...pair })));
+      await database.update(secretSantaEvents).set({ drawStatus: "active", startedAt: /* @__PURE__ */ new Date() }).where(eq(secretSantaEvents.id, event.id));
+      return { ok: true, total: all.length };
+    });
+  }),
+  setDrawPaused: adminQuery.input(external_exports.object({ eventId: external_exports.number().int().positive(), paused: external_exports.boolean() })).mutation(async ({ input }) => {
+    const db = getDb();
+    await db.transaction(async (tx) => {
+      const event = await lockedEvent(tx, input.eventId);
+      if (input.paused && event.drawStatus !== "active") fail("CONFLICT", "Solo un'estrazione attiva pu\xF2 essere sospesa.");
+      if (!input.paused && event.drawStatus !== "paused") fail("CONFLICT", "Solo un'estrazione sospesa pu\xF2 essere ripresa.");
+      await tx.update(secretSantaEvents).set({ drawStatus: input.paused ? "paused" : "active" }).where(eq(secretSantaEvents.id, event.id));
+    });
+    return { ok: true };
+  }),
+  archiveEvent: adminQuery.input(idInput).mutation(async ({ input }) => {
+    const db = getDb();
+    await db.update(secretSantaEvents).set({ archived: 1, showOnHome: 0, registrationOpen: 0 }).where(eq(secretSantaEvents.id, input.eventId));
+    return { ok: true };
+  }),
+  resetEvent: adminQuery.input(external_exports.object({
+    eventId: external_exports.number().int().positive(),
+    confirmationTitle: external_exports.string(),
+    confirmationPhrase: external_exports.literal("ELIMINA TUTTO")
+  })).mutation(async ({ input }) => {
+    const db = getDb();
+    await db.transaction(async (tx) => {
+      const event = await lockedEvent(tx, input.eventId);
+      if (input.confirmationTitle !== event.title) fail("BAD_REQUEST", "Il titolo di conferma non corrisponde.");
+      const database = tx;
+      await database.delete(secretSantaAssignments).where(eq(secretSantaAssignments.eventId, event.id));
+      await database.delete(secretSantaExclusions).where(eq(secretSantaExclusions.eventId, event.id));
+      await database.delete(secretSantaParticipants).where(eq(secretSantaParticipants.eventId, event.id));
+      await database.update(secretSantaEvents).set({
+        drawStatus: "not_started",
+        startedAt: null,
+        registrationOpen: 0
+      }).where(eq(secretSantaEvents.id, event.id));
+    });
+    return { ok: true };
+  })
+});
+
 // server/router.ts
 var appRouter = createRouter({
   ping: publicQuery.query(() => ({ ok: true, ts: Date.now() })),
   auth: authRouter,
   content: contentRouter,
-  game: gameRouter
+  game: gameRouter,
+  secretSanta: secretSantaRouter
   // TODO: add feature routers here, e.g.
   // todo: createRouter({
   //   list: publicQuery.query(() => findTodos()),
@@ -32516,6 +33315,14 @@ async function createContext(opts) {
 // server/boot.ts
 var app = new Hono2();
 app.use(bodyLimit({ maxSize: 50 * 1024 * 1024 }));
+app.use("/api/trpc/*", async (c, next) => {
+  await next();
+  if (c.req.path.includes("/secretSanta.")) {
+    c.header("Cache-Control", "no-store, max-age=0");
+    c.header("Pragma", "no-cache");
+    c.header("Vary", "*");
+  }
+});
 app.get("/api/health", async (c) => {
   try {
     await getDb().execute(sql`select 1`);
