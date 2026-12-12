@@ -9,6 +9,7 @@ import {
   secretSantaParticipants,
   secretSantaAssignments,
   secretSantaExclusions,
+  secretSantaWishlist,
 } from "../db/schema";
 import {
   generateSantaAssignments,
@@ -115,6 +116,18 @@ async function progressFor(db: Db, eventId: number) {
   const participants = await db.select().from(secretSantaParticipants).where(and(eq(secretSantaParticipants.eventId, eventId), eq(secretSantaParticipants.status, "approved")));
   const completed = participants.filter((p) => p.completedAt).length;
   return { total: participants.length, completed, remaining: participants.length - completed, percent: participants.length ? Math.round(completed / participants.length * 100) : 0 };
+}
+async function wishlistFor(db: Db, eventId: number) {
+  return db.select({
+    id: secretSantaWishlist.id,
+    displayName: secretSantaParticipants.displayName,
+    likes: secretSantaWishlist.likes,
+    cannotReceive: secretSantaWishlist.cannotReceive,
+    createdAt: secretSantaWishlist.createdAt,
+  }).from(secretSantaWishlist)
+    .innerJoin(secretSantaParticipants, eq(secretSantaParticipants.id, secretSantaWishlist.participantId))
+    .where(and(eq(secretSantaWishlist.eventId, eventId), eq(secretSantaParticipants.status, "approved")))
+    .orderBy(desc(secretSantaWishlist.createdAt), desc(secretSantaWishlist.id));
 }
 async function latestPublicEvent(db: Db) {
   const [event] = await db.select().from(secretSantaEvents).where(eq(secretSantaEvents.archived, 0)).orderBy(desc(secretSantaEvents.createdAt), desc(secretSantaEvents.id)).limit(1);
@@ -255,6 +268,13 @@ export const secretSantaRouter = createRouter({
     return event?.showOnHome ? { event: publicEvent(event) } : { event: null };
   }),
 
+  getWishlist: publicQuery.input(idInput).query(async ({ input }) => {
+    const db = getDb();
+    const [event] = await db.select({ id: secretSantaEvents.id }).from(secretSantaEvents)
+      .where(and(eq(secretSantaEvents.id, input.eventId), eq(secretSantaEvents.archived, 0))).limit(1);
+    return event ? wishlistFor(db, event.id) : [];
+  }),
+
   listRecovery: publicQuery.input(idInput).query(async ({ input }) => {
     const db = getDb();
     const [event] = await db.select().from(secretSantaEvents).where(and(eq(secretSantaEvents.id, input.eventId), eq(secretSantaEvents.archived, 0))).limit(1);
@@ -309,6 +329,45 @@ export const secretSantaRouter = createRouter({
     });
   }),
 
+  addWishlist: publicQuery.input(z.object({
+    eventId: z.number().int().positive(),
+    displayName: z.string().trim().min(2).max(160),
+    likes: z.string().trim().min(2).max(1000),
+    cannotReceive: z.string().trim().min(2).max(1000),
+    pin: z.string().max(8).default(""),
+  })).mutation(async ({ input }) => {
+    const db = getDb();
+    const result = await db.transaction(async (tx) => {
+      const event = await lockedEvent(tx, input.eventId);
+      const database = tx as Db;
+      const normalizedName = normalizeName(input.displayName);
+      const [participant] = await database.select().from(secretSantaParticipants)
+        .where(and(
+          eq(secretSantaParticipants.eventId, event.id),
+          eq(secretSantaParticipants.normalizedName, normalizedName),
+          eq(secretSantaParticipants.status, "approved"),
+        )).for("update").limit(1);
+      if (!participant) return { error: "Nome non trovato tra i partecipanti approvati: usa lo stesso nome indicato dal Direttore GA." } as const;
+      const pinError = await checkParticipantPin(database, participant, input.pin);
+      if (pinError) return pinError;
+      const [duplicate] = await database.select({ id: secretSantaWishlist.id }).from(secretSantaWishlist)
+        .where(and(eq(secretSantaWishlist.eventId, event.id), eq(secretSantaWishlist.participantId, participant.id))).limit(1);
+      if (duplicate) return { error: "Hai già pubblicato un messaggio. Per correggerlo, chiedi al Direttore GA di eliminarlo e poi invialo di nuovo." } as const;
+      await database.insert(secretSantaWishlist).values({
+        eventId: event.id,
+        participantId: participant.id,
+        likes: input.likes.trim(),
+        cannotReceive: input.cannotReceive.trim(),
+      });
+      return { ok: true } as const;
+    });
+    if ("error" in result) {
+      const message = result.error ?? "Pubblicazione non disponibile.";
+      fail(message.includes("PIN") ? "FORBIDDEN" : "CONFLICT", message);
+    }
+    return { message: "Messaggio pubblicato nella bacheca!" };
+  }),
+
   revealShared: publicQuery.input(revealInput).mutation(({ input }) => revealShared(input)),
   acknowledgeShared: publicQuery.input(acknowledgeInput).mutation(({ input }) => acknowledgeShared(input)),
   revealPersonal: publicQuery.input(personalRevealInput).mutation(({ input }) => revealPersonal(input)),
@@ -347,6 +406,7 @@ export const secretSantaRouter = createRouter({
     if (!event) fail("NOT_FOUND", "Evento non trovato.");
     const participants = await db.select().from(secretSantaParticipants).where(eq(secretSantaParticipants.eventId, event.id)).orderBy(asc(secretSantaParticipants.displayName), asc(secretSantaParticipants.id));
     const exclusions = await db.select().from(secretSantaExclusions).where(eq(secretSantaExclusions.eventId, event.id)).orderBy(asc(secretSantaExclusions.id));
+    const wishlist = await wishlistFor(db, event.id);
     return {
       event: {
         ...publicEvent(event), archived: Boolean(event.archived), avoidReciprocal: Boolean(event.avoidReciprocal),
@@ -357,6 +417,7 @@ export const secretSantaRouter = createRouter({
         pinConfigured: Boolean(p.pinHash), drawnAt: p.drawnAt, completedAt: p.completedAt,
       })),
       exclusions: exclusions.map((x) => ({ id: x.id, giverId: x.giverId, receiverId: x.excludedReceiverId })),
+      wishlist,
       progress: await progressFor(db, event.id),
     };
   }),
@@ -532,6 +593,11 @@ export const secretSantaRouter = createRouter({
     return { ok: true };
   }),
 
+  deleteWishlist: adminQuery.input(z.object({ eventId: z.number().int().positive(), id: z.number().int().positive() })).mutation(async ({ input }) => {
+    await getDb().delete(secretSantaWishlist).where(and(eq(secretSantaWishlist.id, input.id), eq(secretSantaWishlist.eventId, input.eventId)));
+    return { ok: true };
+  }),
+
   checkSolution: adminQuery.input(idInput).query(async ({ input }) => {
     const db = getDb();
     const [event] = await db.select().from(secretSantaEvents).where(eq(secretSantaEvents.id, input.eventId)).limit(1);
@@ -593,6 +659,7 @@ export const secretSantaRouter = createRouter({
       const database = tx as Db;
       await database.delete(secretSantaAssignments).where(eq(secretSantaAssignments.eventId, event.id));
       await database.delete(secretSantaExclusions).where(eq(secretSantaExclusions.eventId, event.id));
+      await database.delete(secretSantaWishlist).where(eq(secretSantaWishlist.eventId, event.id));
       await database.delete(secretSantaParticipants).where(eq(secretSantaParticipants.eventId, event.id));
       await database.update(secretSantaEvents).set({
         drawStatus: "not_started", startedAt: null, registrationOpen: 0,
