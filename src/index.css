@@ -938,6 +938,31 @@ button.gjar-note.sel { outline: 3px solid var(--color-primary); outline-offset: 
 .santa-admin-exclusions > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--color-border); }
 .santa-admin-exclusions .del { min-height: 44px; border: 1px solid #e8c7c5; background: transparent; color: #8c1f31; border-radius: 10px; padding: 8px 12px; cursor: pointer; }
 .santa-admin-danger { border-color: #e8c7c5; }
+
+/* Bacheca pubblica dei desideri */
+.santa-wishlist { background: var(--santa-paper); border: 1px solid rgba(176,138,60,.2); border-radius: var(--radius-lg); box-shadow: 0 6px 20px rgba(35,79,61,.06); margin-top: var(--space-5); padding: var(--space-5); }
+.santa-wishlist h2 { color: var(--santa-green-dark); font-size: clamp(1.35rem, 5vw, 2rem); }
+.santa-wishlist > p { margin: 8px 0 18px; line-height: 1.65; }
+.santa-wishlist form { padding-bottom: 20px; border-bottom: 1px solid #e4ded1; }
+.santa-wishlist textarea { resize: vertical; min-height: 96px; line-height: 1.5; }
+.santa-wish-privacy { display: block; color: #59675e; line-height: 1.5; margin-top: 10px; }
+.santa-wish-list { display: grid; gap: 0; }
+.santa-wish-list > p { margin: 18px 0 0; }
+.santa-wish-card { padding: 20px 0; border-bottom: 1px solid #e4ded1; }
+.santa-wish-card:last-child { border-bottom: 0; padding-bottom: 0; }
+.santa-wish-card h3 { color: var(--santa-bordeaux); font-size: 1.15rem; overflow-wrap: anywhere; }
+.santa-wish-card > div { margin-top: 14px; }
+.santa-wish-card b { color: var(--santa-green); font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; }
+.santa-wish-card .santa-wish-avoid b { color: var(--santa-bordeaux); }
+.santa-wish-card p { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; margin-top: 4px; }
+.santa-wish-empty { color: #59675e; }
+.santa-admin-wishlist > article { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 16px 0; border-top: 1px solid var(--color-border); }
+.santa-admin-wishlist > article > div { min-width: 0; }
+.santa-admin-wishlist p { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 8px; font-size: .9rem; }
+.santa-admin-wishlist .del { flex: 0 0 auto; min-height: 44px; border: 1px solid #e8c7c5; background: transparent; color: #8c1f31; border-radius: 10px; padding: 8px 12px; cursor: pointer; }
+@media (max-width: 640px) {
+  .santa-admin-wishlist > article { flex-direction: column; }
+}
 @media (min-width: 700px) {
   .hsanta { grid-template-columns: 120px 1fr auto; padding: 20px 24px; }
   .hsanta-gift, .hsanta-gift .santa-gift { width: 120px; }
