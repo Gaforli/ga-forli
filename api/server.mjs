@@ -32791,6 +32791,21 @@ async function wishlistFor(db, eventId) {
     createdAt: secretSantaWishlist.createdAt
   }).from(secretSantaWishlist).innerJoin(secretSantaParticipants, eq(secretSantaParticipants.id, secretSantaWishlist.participantId)).where(and(eq(secretSantaWishlist.eventId, eventId), eq(secretSantaParticipants.status, "approved"))).orderBy(desc(secretSantaWishlist.createdAt), desc(secretSantaWishlist.id));
 }
+async function publicWishlistFor(db, eventId) {
+  return db.select({
+    id: secretSantaParticipants.id,
+    displayName: secretSantaParticipants.displayName,
+    likes: secretSantaWishlist.likes,
+    cannotReceive: secretSantaWishlist.cannotReceive,
+    createdAt: secretSantaWishlist.createdAt
+  }).from(secretSantaParticipants).leftJoin(secretSantaWishlist, and(
+    eq(secretSantaWishlist.participantId, secretSantaParticipants.id),
+    eq(secretSantaWishlist.eventId, eventId)
+  )).where(and(
+    eq(secretSantaParticipants.eventId, eventId),
+    eq(secretSantaParticipants.status, "approved")
+  )).orderBy(asc(secretSantaParticipants.displayName), asc(secretSantaParticipants.id));
+}
 async function latestPublicEvent(db) {
   const [event] = await db.select().from(secretSantaEvents).where(eq(secretSantaEvents.archived, 0)).orderBy(desc(secretSantaEvents.createdAt), desc(secretSantaEvents.id)).limit(1);
   return event;
@@ -32910,7 +32925,7 @@ var secretSantaRouter = createRouter({
   getWishlist: publicQuery.input(idInput).query(async ({ input }) => {
     const db = getDb();
     const [event] = await db.select({ id: secretSantaEvents.id }).from(secretSantaEvents).where(and(eq(secretSantaEvents.id, input.eventId), eq(secretSantaEvents.archived, 0))).limit(1);
-    return event ? wishlistFor(db, event.id) : [];
+    return event ? publicWishlistFor(db, event.id) : [];
   }),
   listRecovery: publicQuery.input(idInput).query(async ({ input }) => {
     const db = getDb();
