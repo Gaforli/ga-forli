@@ -267,5 +267,19 @@ export const secretSantaExclusions = pgTable("secret_santa_exclusions", {
   uniqueIndex("secret_santa_exclusions_unique").on(table.eventId, table.giverId, table.excludedReceiverId),
 ]);
 
+export const secretSantaWishlist = pgTable("secret_santa_wishlist", {
+  id: serial("id").primaryKey(),
+  eventId: integer("event_id").notNull().references(() => secretSantaEvents.id, { onDelete: "cascade" }),
+  participantId: integer("participant_id").notNull().references(() => secretSantaParticipants.id, { onDelete: "cascade" }),
+  likes: text("likes").notNull(),
+  cannotReceive: text("cannot_receive").notNull(),
+  createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { mode: "date" }).defaultNow().notNull().$onUpdate(() => new Date()),
+}, (table) => [
+  uniqueIndex("secret_santa_wishlist_participant_unique").on(table.eventId, table.participantId),
+  index("secret_santa_wishlist_event_idx").on(table.eventId, table.createdAt),
+]);
+
 export type SecretSantaEvent = typeof secretSantaEvents.$inferSelect;
 export type SecretSantaParticipant = typeof secretSantaParticipants.$inferSelect;
+export type SecretSantaWishlist = typeof secretSantaWishlist.$inferSelect;
